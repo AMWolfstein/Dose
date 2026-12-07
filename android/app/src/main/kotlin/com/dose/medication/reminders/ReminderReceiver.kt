@@ -1,0 +1,45 @@
+package com.dose.medication.reminders
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import com.dose.medication.runtime.DoseRuntime.runAsync
+
+/**
+ * Fired by AlarmManager at a reminder time. Idempotent and state-checked: it recomputes
+ * the reminder from stored data and only notifies when the reminder is actually due. If the
+ * alarm is early (for example after a clock change), it reschedules instead.
+ */
+class ReminderReceiver : BroadcastReceiver() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != ACTION_REMINDER) return
+        val medicationId = intent.getLongExtra(EXTRA_MEDICATION_ID, -1L)
+        if (medicationId <= 0) return
+
+        runAsync(context) { rt ->
+            val now = System.currentTimeMillis()
+            val snapshot = rt.service.snapshot()
+            val view = snapshot.medications.firstOrNull { it.medication.id == medicationId } ?: return@runAsync
+            val target = view.reminderAt ?: return@runAsync
+            if (target > now + EARLY_TOLERANCE_MS) {
+                rt.alarms.set(medicationId, target)
+                return@runAsync
+            }
+            // Without notification permission, leave the reminder undelivered so the next
+            // reconciliation (for example after the user grants it) can retry.
+            if (!rt.notifier.canNotify()) return@runAsync
+
+            val due = rt.service.markDelivered(medicationId) ?: return@runAsync
+            rt.notifier.ensureChannels(snapshot.settings.language)
+            rt.notifier.postReminder(view.medication, due, now, snapshot.settings)
+            com.dose.medication.widget.DoseWidgets.updateAll(context)
+        }
+    }
+
+    companion object {
+        const val ACTION_REMINDER = "com.dose.medication.action.REMINDER"
+        const val EXTRA_MEDICATION_ID = "medication_id"
+        private const val EARLY_TOLERANCE_MS = 2_000L
+    }
+}

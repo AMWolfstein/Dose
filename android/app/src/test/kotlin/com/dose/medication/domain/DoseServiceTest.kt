@@ -1,0 +1,287 @@
+package com.dose.medication.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+class DoseServiceTest {
+
+    private val zone: ZoneId = ZoneId.of("Europe/Berlin")
+    private lateinit var store: InMemoryDoseStore
+    private var nowMs: Long = 0
+    private lateinit var service: DoseService
+
+    private fun at(y: Int, mo: Int, d: Int, h: Int, mi: Int = 0): Long =
+        LocalDateTime.of(y, mo, d, h, mi).atZone(zone).toInstant().toEpochMilli()
+
+    private val eightHours = MedicationFields("Med A", "10 mg", 8 * 60, null, true)
+
+    @Before
+    fun setUp() {
+        store = InMemoryDoseStore()
+        nowMs = at(2026, 5, 1, 12)
+        service = DoseService(store, clock = { nowMs }, zone = { zone })
+    }
+
+    private fun view(id: Long) = service.snapshot().medications.first { it.medication.id == id }
+
+    @Test
+    fun takenFirstDoseCreatesRecordAndSchedulesFromIt() {
+        val id = service.createMedication(eightHours, FirstDose.Taken(at(2026, 5, 1, 8)))
+        assertEquals(1, store.listDoses(id).size)
+        assertEquals(at(2026, 5, 1, 16), view(id).nextDueAt)
+    }
+
+    @Test
+    fun plannedFirstDoseCreatesNoRecord() {
+        val id = service.createMedication(eightHours, FirstDose.Planned(at(2026, 5, 1, 14)))
+        assertTrue(store.listDoses(id).isEmpty())
+        assertEquals(at(2026, 5, 1, 14), view(id).nextDueAt)
+    }
+
+    @Test
+    fun plannedInPastAndTakenInFutureAreRejected() {
+        assertEquals(
+            ErrorCode.PLAN_IN_PAST,
+            assertThrows(DoseException::class.java) {
+                service.createMedication(eightHours, FirstDose.Planned(at(2026, 5, 1, 11)))
+            }.code,
+        )
+        assertEquals(
+            ErrorCode.FUTURE_DOSE_TIME,
+            assertThrows(DoseException::class.java) {
+                service.createMedication(eightHours, FirstDose.Taken(at(2026, 5, 1, 13)))
+            }.code,
+        )
+    }
+
+    @Test
+    fun invalidInputIsRejectedWithoutWriting() {
+        val bad = eightHours.copy(name = "   ")
+        assertEquals(
+            ErrorCode.INVALID_NAME,
+            assertThrows(DoseException::class.java) {
+                service.createMedication(bad, FirstDose.Planned(at(2026, 5, 1, 14)))
+            }.code,
+        )
+        assertEquals(
+            ErrorCode.INVALID_INTERVAL,
+            assertThrows(DoseException::class.java) {
+                service.createMedication(eightHours.copy(intervalMinutes = 0), FirstDose.Planned(at(2026, 5, 1, 14)))
+            }.code,
+        )
+        assertTrue(store.listMedications().isEmpty())
+    }
+
+    @Test
+    fun actualDoseRecordedAtLateTimeMovesNextDue() {
+        val id = service.createMedication(eightHours, FirstDose.Taken(at(2026, 5, 1, 8)))
+        nowMs = at(2026, 5, 1, 17)
+        val result = service.logDose(id, null, DoseSource.APP, null)
+        assertTrue(result is LogResult.Recorded)
+        assertEquals(at(2026, 5, 2, 1), view(id).nextDueAt)
+    }
+
+    @Test
+    fun futureDoseIsRejected() {
+        val id = service.createMedication(eightHours, FirstDose.Planned(at(2026, 5, 1, 14)))
+        assertEquals(
+            ErrorCode.FUTURE_DOSE_TIME,
+            assertThrows(DoseException::class.java) {
+                service.logDose(id, at(2026, 5, 1, 13), DoseSource.APP, null)
+            }.code,
+        )
+    }
+
+    @Test
+    fun historicalDoseDoesNotMoveDueBackward() {
+        val id = service.createMedication(eightHours, FirstDose.Taken(at(2026, 5, 1, 8)))
+        nowMs = at(2026, 5, 1, 14)
+        service.logDose(id, at(2026, 5, 1, 9), DoseSource.APP, null)
+        // The latest actual dose is still 08:00, so the due time stays 16:00.
+        assertEquals(at(2026, 5, 1, 16), view(id).nextDueAt)
+    }
+
+    @Test
+    fun requestIdAndRapidDoubleTapAreIdempotent() {
+        val id = service.createMedication(eightHours, FirstDose.Taken(at(2026, 5, 1, 4)))
+        nowMs = at(2026, 5, 1, 12)
+        val first = service.logDose(id, null, DoseSource.NOTIFICATION, "req-1") as LogResult.Recorded
+        val retry = service.logDose(id, null, DoseSource.NOTIFICATION, "req-1")
+        assertEquals(first.dose.id, (retry as LogResult.Duplicate).dose.id)
+        // A second tap seconds later is a duplicate, not a second dose.
+        nowMs += 5_000
+        val tap = service.logDose(id, null, DoseSource.APP, null)
+        assertTrue(tap is LogResult.Duplicate)
+        assertEquals(2, store.listDoses(id).size) // creation dose + the one recorded dose
+    }
+
+    @Test
+    fun staleNotificationActionIsRejectedAfterScheduleChanged() {
+        val id = service.createMedication(eightHours, FirstDose.Taken(at(2026, 5, 1, 4)))
+        nowMs = at(2026, 5, 1, 12)
+        val staleDue = at(2026, 5, 1, 13) // an older schedule instance, no longer current
+        val result = service.logDose(id, null, DoseSource.NOTIFICATION, "req-stale", expectedDueAt = staleDue)
+        assertTrue(result is LogResult.Stale)
+        assertEquals(at(2026, 5, 1, 12), (result as LogResult.Stale).currentDueAt)
+        assertEquals(1, store.listDoses(id).size)
+    }
+
+    @Test
+    fun unusuallyEarlyManualDoseNeedsConfirmation() {
+        val id = service.createMedication(eightHours, FirstDose.Taken(at(2026, 5, 1, 8)))
+        nowMs = at(2026, 5, 1, 9)
+        val first = service.logDose(id, null, DoseSource.APP, null)
+        assertTrue(first is LogResult.NeedsConfirmation)
+        assertEquals(1, store.listDoses(id).size)
+        nowMs += 2 * 60_000
+        val confirmed = service.logDose(id, null, DoseSource.APP, null, confirmEarly = true)
+        assertTrue(confirmed is LogResult.Recorded)
+    }
+
+    @Test
+    fun deletingLatestDoseRecomputesFromRemainingRecords() {
+        val id = service.createMedication(eightHours, FirstDose.Taken(at(2026, 5, 1, 8)))
+        nowMs = at(2026, 5, 1, 17)
+        val late = (service.logDose(id, null, DoseSource.APP, null) as LogResult.Recorded).dose
+        assertEquals(at(2026, 5, 2, 1), view(id).nextDueAt)
+        service.deleteDose(late.id)
+        assertEquals(at(2026, 5, 1, 16), view(id).nextDueAt)
+    }
+
+    @Test
+    fun correctingDoseTimeRecomputesAndRejectsFuture() {
+        val id = service.createMedication(eightHours, FirstDose.Taken(at(2026, 5, 1, 8)))
+        val dose = store.listDoses(id).single()
+        service.updateDoseTime(dose.id, at(2026, 5, 1, 7))
+        assertEquals(at(2026, 5, 1, 15), view(id).nextDueAt)
+        assertEquals(
+            ErrorCode.FUTURE_DOSE_TIME,
+            assertThrows(DoseException::class.java) { service.updateDoseTime(dose.id, at(2026, 5, 1, 13)) }.code,
+        )
+    }
+
+    @Test
+    fun correctionThatLeavesDueOverdueDoesNotFireSurpriseAlarm() {
+        val id = service.createMedication(eightHours, FirstDose.Taken(at(2026, 5, 1, 4)))
+        nowMs = at(2026, 5, 1, 20)
+        val dose = store.listDoses(id).single()
+        service.updateDoseTime(dose.id, at(2026, 5, 1, 4, 30))
+        // Due is 12:30, now is 20:00. It's overdue, but already treated as alerted. No new alarm.
+        val v = view(id)
+        assertEquals(at(2026, 5, 1, 12, 30), v.nextDueAt)
+        assertNull(v.reminderAt)
+    }
+
+    @Test
+    fun snoozeChangesDeliveryButNotDueTime() {
+        val id = service.createMedication(eightHours, FirstDose.Taken(at(2026, 5, 1, 4)))
+        nowMs = at(2026, 5, 1, 12)
+        val until = service.snooze(id, 10)
+        assertEquals(nowMs + 10 * 60_000, until)
+        assertEquals(at(2026, 5, 1, 12), view(id).nextDueAt)
+        assertEquals(until, view(id).reminderAt)
+    }
+
+    @Test
+    fun markDeliveredPreventsRepeatAlarmForSameDue() {
+        val id = service.createMedication(eightHours, FirstDose.Taken(at(2026, 5, 1, 4)))
+        nowMs = at(2026, 5, 1, 12)
+        assertEquals(at(2026, 5, 1, 12), service.snapshot().medications.first().reminderAt)
+        assertEquals(at(2026, 5, 1, 12), service.markDelivered(id))
+        nowMs = at(2026, 5, 1, 13)
+        assertNull(view(id).reminderAt)
+    }
+
+    @Test
+    fun pauseCancelsReminderAndResumeRetainsOrReplansDueTime() {
+        val id = service.createMedication(eightHours, FirstDose.Taken(at(2026, 5, 1, 8)))
+        nowMs = at(2026, 5, 1, 10)
+        service.pause(id)
+        assertNull(view(id).reminderAt)
+        assertEquals(MedStatus.PAUSED, view(id).medication.status)
+        // Retain keeps the original due time.
+        nowMs = at(2026, 5, 1, 11)
+        service.resume(id, ResumePlan.RetainDueTime)
+        assertEquals(at(2026, 5, 1, 16), view(id).nextDueAt)
+        // A new plan replaces it.
+        service.pause(id)
+        service.resume(id, ResumePlan.NewPlan(at(2026, 5, 1, 13)))
+        assertEquals(at(2026, 5, 1, 13), view(id).nextDueAt)
+        // Pausing a paused medication is invalid.
+        service.pause(id)
+        assertEquals(
+            ErrorCode.INVALID_STATE,
+            assertThrows(DoseException::class.java) { service.pause(id) }.code,
+        )
+    }
+
+    @Test
+    fun completedTreatmentStopsRemindersAndRestartKeepsHistory() {
+        val id = service.createMedication(
+            eightHours.copy(durationDays = 2),
+            FirstDose.Taken(at(2026, 5, 1, 8)),
+        )
+        nowMs = at(2026, 5, 3, 9)
+        val v = view(id)
+        assertTrue(v.completed)
+        assertNull(v.reminderAt)
+        assertEquals(
+            ErrorCode.INVALID_STATE,
+            assertThrows(DoseException::class.java) { service.resume(id, ResumePlan.RetainDueTime) }.code,
+        )
+        service.restart(id, at(2026, 5, 3, 10))
+        val restarted = view(id)
+        assertTrue(!restarted.completed)
+        assertEquals(at(2026, 5, 3, 10), restarted.nextDueAt)
+        assertEquals(1, store.listDoses(id).size)
+        assertEquals(at(2026, 5, 5, 10), restarted.medication.endAt)
+    }
+
+    @Test
+    fun archiveStopsRemindersAndKeepsHistory() {
+        val id = service.createMedication(eightHours, FirstDose.Taken(at(2026, 5, 1, 8)))
+        service.archive(id)
+        assertEquals(MedStatus.ARCHIVED, view(id).medication.status)
+        assertNull(view(id).reminderAt)
+        assertEquals(1, store.listDoses(id).size)
+    }
+
+    @Test
+    fun scheduleOnlyModeHasNoReminder() {
+        val id = service.createMedication(eightHours.copy(reminderOn = false), FirstDose.Planned(at(2026, 5, 1, 14)))
+        assertEquals(ReminderMode.SCHEDULE_ONLY, view(id).medication.mode)
+        assertNull(view(id).reminderAt)
+        assertEquals(at(2026, 5, 1, 14), view(id).nextDueAt)
+    }
+
+    @Test
+    fun failedOperationRollsBackAllWrites() {
+        val id = service.createMedication(eightHours, FirstDose.Taken(at(2026, 5, 1, 8)))
+        val before = store.listDoses(id).size
+        assertThrows(DoseException::class.java) {
+            // Missing medication: nothing should be inserted.
+            service.logDose(999, null, DoseSource.APP, "x")
+        }
+        assertEquals(before, store.listDoses(id).size)
+    }
+
+    @Test
+    fun settingsValidateAndPersist() {
+        assertEquals("dark", service.updateSetting(Settings.KEY_THEME, "dark").theme)
+        assertEquals(
+            ErrorCode.INVALID_SETTING,
+            assertThrows(DoseException::class.java) { service.updateSetting(Settings.KEY_THEME, "sepia") }.code,
+        )
+        assertEquals(
+            ErrorCode.INVALID_SETTING,
+            assertThrows(DoseException::class.java) { service.updateSetting(Settings.KEY_SNOOZE, "0") }.code,
+        )
+        assertEquals(10, service.settings().snoozeMinutes)
+    }
+}

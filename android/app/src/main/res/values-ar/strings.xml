@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">جرعتي</string>
+
+    <string name="channel_sound_name">تذكيرات الدواء مع الصوت</string>
+    <string name="channel_vibrate_name">تذكيرات الدواء (اهتزاز فقط)</string>
+    <string name="channel_silent_name">تذكيرات الدواء (صامتة)</string>
+    <string name="channel_reminder_desc">تذكيرات عند حلول موعد الجرعة</string>
+
+    <string name="notif_text_due">موعد الجرعة: %1$s</string>
+    <string name="notif_text_overdue">متأخرة منذ %1$s</string>
+    <string name="notif_public_title">تذكير دواء</string>
+    <string name="notif_public_text">افتح جرعتي للتفاصيل</string>
+    <string name="notif_action_taken">تم التناول</string>
+    <string name="notif_action_snooze">تأجيل %1$d دقيقة</string>
+
+    <string name="widget_label_next">الجرعة التالية</string>
+    <string name="widget_label_upcoming">الجرعات القادمة</string>
+    <string name="widget_empty_title">لا توجد أدوية</string>
+    <string name="widget_empty_text">أضف دواءً في جرعتي</string>
+    <string name="widget_due_at">الموعد %1$s</string>
+    <string name="widget_overdue_since">متأخرة منذ %1$s</string>
+    <string name="widget_overdue_label">متأخرة</string>
+    <string name="widget_taken">تم التناول</string>
+</resources>

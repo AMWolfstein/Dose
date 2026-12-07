@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- iOS-inspired semantic palette, light appearance -->
+    <color name="widget_surface">#FFFFFFFF</color>
+    <color name="widget_text">#FF000000</color>
+    <color name="widget_secondary">#FF6C6C70</color>
+    <color name="widget_accent">#FF007AFF</color>
+    <color name="widget_accent_text">#FFFFFFFF</color>
+    <color name="widget_overdue">#FFD70015</color>
+    <color name="ic_launcher_background">#0A84FF</color>
+</resources>
