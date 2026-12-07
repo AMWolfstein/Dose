@@ -1,4 +1,4 @@
-package com.dose.medication.runtime
+package com.amwolfstein.dose.runtime
 
 import android.Manifest
 import android.app.Notification
@@ -14,11 +14,11 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.dose.medication.MainActivity
-import com.dose.medication.R
-import com.dose.medication.domain.Medication
-import com.dose.medication.domain.Settings
-import com.dose.medication.reminders.DoseActionReceiver
+import com.amwolfstein.dose.MainActivity
+import com.amwolfstein.dose.R
+import com.amwolfstein.dose.domain.Medication
+import com.amwolfstein.dose.domain.Settings
+import com.amwolfstein.dose.reminders.DoseActionReceiver
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale

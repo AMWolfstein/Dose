@@ -1,4 +1,4 @@
-package com.dose.medication.domain
+package com.amwolfstein.dose.domain
 
 /**
  * Persistence port for the domain. The production implementation is the native SQLite

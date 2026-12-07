@@ -1,4 +1,4 @@
-package com.dose.medication.domain
+package com.amwolfstein.dose.domain
 
 import java.time.Instant
 import java.time.ZoneId

@@ -1,12 +1,12 @@
-package com.dose.medication.reminders
+package com.amwolfstein.dose.reminders
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.dose.medication.domain.DoseException
-import com.dose.medication.domain.DoseSource
-import com.dose.medication.domain.ErrorCode
-import com.dose.medication.runtime.DoseRuntime.runAsync
+import com.amwolfstein.dose.domain.DoseException
+import com.amwolfstein.dose.domain.DoseSource
+import com.amwolfstein.dose.domain.ErrorCode
+import com.amwolfstein.dose.runtime.DoseRuntime.runAsync
 
 /**
  * Handles Taken and Snooze from reminder notifications, and Taken from home-screen widgets.
@@ -49,7 +49,7 @@ class DoseActionReceiver : BroadcastReceiver() {
     }
 
     private fun logTaken(
-        rt: com.dose.medication.runtime.DoseRuntime.Runtime,
+        rt: com.amwolfstein.dose.runtime.DoseRuntime.Runtime,
         medicationId: Long,
         source: DoseSource,
         requestId: String,
@@ -72,9 +72,9 @@ class DoseActionReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        const val ACTION_TAKEN = "com.dose.medication.action.TAKEN"
-        const val ACTION_SNOOZE = "com.dose.medication.action.SNOOZE"
-        const val ACTION_WIDGET_TAKEN = "com.dose.medication.action.WIDGET_TAKEN"
+        const val ACTION_TAKEN = "com.amwolfstein.dose.action.TAKEN"
+        const val ACTION_SNOOZE = "com.amwolfstein.dose.action.SNOOZE"
+        const val ACTION_WIDGET_TAKEN = "com.amwolfstein.dose.action.WIDGET_TAKEN"
         const val EXTRA_MEDICATION_ID = "medication_id"
         const val EXTRA_DUE_AT = "due_at"
     }

@@ -1,16 +1,16 @@
-package com.dose.medication.data
+package com.amwolfstein.dose.data
 
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import com.dose.medication.domain.DoseRecord
-import com.dose.medication.domain.DoseSource
-import com.dose.medication.domain.DoseStore
-import com.dose.medication.domain.MedStatus
-import com.dose.medication.domain.Medication
-import com.dose.medication.domain.ReminderMode
+import com.amwolfstein.dose.domain.DoseRecord
+import com.amwolfstein.dose.domain.DoseSource
+import com.amwolfstein.dose.domain.DoseStore
+import com.amwolfstein.dose.domain.MedStatus
+import com.amwolfstein.dose.domain.Medication
+import com.amwolfstein.dose.domain.ReminderMode
 
 /**
  * Authoritative local store: one SQLite database (WAL mode, foreign keys on) accessed

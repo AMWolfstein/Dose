@@ -1,4 +1,4 @@
-package com.dose.medication.domain
+package com.amwolfstein.dose.domain
 
 /**
  * Minimal, dependency-free JSON reader/writer used for the local backup format.

@@ -1,10 +1,10 @@
-package com.dose.medication.reminders
+package com.amwolfstein.dose.reminders
 
 import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.dose.medication.runtime.DoseRuntime.runAsync
+import com.amwolfstein.dose.runtime.DoseRuntime.runAsync
 
 /**
  * Restores alarms and widgets after events that clear or invalidate them: reboot, app update,

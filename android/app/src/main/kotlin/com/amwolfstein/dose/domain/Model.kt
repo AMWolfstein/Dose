@@ -1,4 +1,4 @@
-package com.dose.medication.domain
+package com.amwolfstein.dose.domain
 
 /**
  * Domain model. All timestamps are epoch milliseconds (UTC). Intervals are elapsed

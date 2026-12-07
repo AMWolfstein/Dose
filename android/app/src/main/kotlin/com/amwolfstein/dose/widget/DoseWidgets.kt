@@ -1,4 +1,4 @@
-package com.dose.medication.widget
+package com.amwolfstein.dose.widget
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -9,13 +9,13 @@ import android.app.PendingIntent
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
-import com.dose.medication.MainActivity
-import com.dose.medication.R
-import com.dose.medication.domain.MedStatus
-import com.dose.medication.domain.MedicationView
-import com.dose.medication.reminders.DoseActionReceiver
-import com.dose.medication.runtime.DoseRuntime
-import com.dose.medication.runtime.Notifier
+import com.amwolfstein.dose.MainActivity
+import com.amwolfstein.dose.R
+import com.amwolfstein.dose.domain.MedStatus
+import com.amwolfstein.dose.domain.MedicationView
+import com.amwolfstein.dose.reminders.DoseActionReceiver
+import com.amwolfstein.dose.runtime.DoseRuntime
+import com.amwolfstein.dose.runtime.Notifier
 import java.text.DateFormat
 import java.util.Date
 

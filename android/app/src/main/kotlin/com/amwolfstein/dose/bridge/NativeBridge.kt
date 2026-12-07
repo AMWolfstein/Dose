@@ -1,4 +1,4 @@
-package com.dose.medication.bridge
+package com.amwolfstein.dose.bridge
 
 import android.Manifest
 import android.app.Activity
@@ -13,20 +13,20 @@ import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import com.dose.medication.domain.BackupCodec
-import com.dose.medication.domain.DoseException
-import com.dose.medication.domain.DoseRecord
-import com.dose.medication.domain.DoseSource
-import com.dose.medication.domain.ErrorCode
-import com.dose.medication.domain.FirstDose
-import com.dose.medication.domain.LogResult
-import com.dose.medication.domain.MedicationFields
-import com.dose.medication.domain.MedicationView
-import com.dose.medication.domain.ResumePlan
-import com.dose.medication.domain.Settings as AppSettings
-import com.dose.medication.domain.Snapshot
-import com.dose.medication.runtime.DoseRuntime
-import com.dose.medication.runtime.Notifier
+import com.amwolfstein.dose.domain.BackupCodec
+import com.amwolfstein.dose.domain.DoseException
+import com.amwolfstein.dose.domain.DoseRecord
+import com.amwolfstein.dose.domain.DoseSource
+import com.amwolfstein.dose.domain.ErrorCode
+import com.amwolfstein.dose.domain.FirstDose
+import com.amwolfstein.dose.domain.LogResult
+import com.amwolfstein.dose.domain.MedicationFields
+import com.amwolfstein.dose.domain.MedicationView
+import com.amwolfstein.dose.domain.ResumePlan
+import com.amwolfstein.dose.domain.Settings as AppSettings
+import com.amwolfstein.dose.domain.Snapshot
+import com.amwolfstein.dose.runtime.DoseRuntime
+import com.amwolfstein.dose.runtime.Notifier
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
@@ -450,7 +450,7 @@ class NativeBridge(private val activity: Activity) : MethodChannel.MethodCallHan
     private fun bool(call: MethodCall, key: String): Boolean = call.argument<Boolean>(key) ?: false
 
     companion object {
-        const val CHANNEL = "com.dose.medication/native"
+        const val CHANNEL = "com.amwolfstein.dose/native"
         const val REQUEST_EXPORT = 7101
         const val REQUEST_IMPORT = 7102
         const val REQUEST_NOTIFICATIONS = 7103

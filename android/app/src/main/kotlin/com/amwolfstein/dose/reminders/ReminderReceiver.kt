@@ -1,9 +1,9 @@
-package com.dose.medication.reminders
+package com.amwolfstein.dose.reminders
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.dose.medication.runtime.DoseRuntime.runAsync
+import com.amwolfstein.dose.runtime.DoseRuntime.runAsync
 
 /**
  * Fired by AlarmManager at a reminder time. Idempotent and state-checked: it recomputes
@@ -33,12 +33,12 @@ class ReminderReceiver : BroadcastReceiver() {
             val due = rt.service.markDelivered(medicationId) ?: return@runAsync
             rt.notifier.ensureChannels(snapshot.settings.language)
             rt.notifier.postReminder(view.medication, due, now, snapshot.settings)
-            com.dose.medication.widget.DoseWidgets.updateAll(context)
+            com.amwolfstein.dose.widget.DoseWidgets.updateAll(context)
         }
     }
 
     companion object {
-        const val ACTION_REMINDER = "com.dose.medication.action.REMINDER"
+        const val ACTION_REMINDER = "com.amwolfstein.dose.action.REMINDER"
         const val EXTRA_MEDICATION_ID = "medication_id"
         private const val EARLY_TOLERANCE_MS = 2_000L
     }

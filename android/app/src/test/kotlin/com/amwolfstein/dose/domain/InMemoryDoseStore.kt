@@ -1,4 +1,4 @@
-package com.dose.medication.domain
+package com.amwolfstein.dose.domain
 
 /** Test double with the same semantics as SqliteDoseStore: transactions roll back on failure. */
 class InMemoryDoseStore : DoseStore {

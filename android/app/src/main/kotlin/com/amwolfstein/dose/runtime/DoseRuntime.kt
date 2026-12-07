@@ -1,13 +1,13 @@
-package com.dose.medication.runtime
+package com.amwolfstein.dose.runtime
 
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.util.Log
-import com.dose.medication.data.SqliteDoseStore
-import com.dose.medication.domain.Clock
-import com.dose.medication.domain.DoseService
-import com.dose.medication.domain.DoseStore
-import com.dose.medication.widget.DoseWidgets
+import com.amwolfstein.dose.data.SqliteDoseStore
+import com.amwolfstein.dose.domain.Clock
+import com.amwolfstein.dose.domain.DoseService
+import com.amwolfstein.dose.domain.DoseStore
+import com.amwolfstein.dose.widget.DoseWidgets
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 

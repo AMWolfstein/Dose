@@ -49,7 +49,7 @@ class NativeBackend implements DoseBackend {
   NativeBackend([MethodChannel? channel])
     : _channel = channel ?? const MethodChannel(channelName);
 
-  static const channelName = 'com.dose.medication/native';
+  static const channelName = 'com.amwolfstein.dose/native';
   final MethodChannel _channel;
 
   Future<T?> _call<T>(String method, [Map<String, Object?>? args]) async {

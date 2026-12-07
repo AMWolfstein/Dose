@@ -1,4 +1,4 @@
-package com.dose.medication.domain
+package com.amwolfstein.dose.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

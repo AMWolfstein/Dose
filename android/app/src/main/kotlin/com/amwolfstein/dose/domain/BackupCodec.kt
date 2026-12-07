@@ -1,4 +1,4 @@
-package com.dose.medication.domain
+package com.amwolfstein.dose.domain
 
 /**
  * Versioned local backup: medications, actual dose history and settings.
@@ -80,7 +80,7 @@ object BackupCodec {
                 )
             },
         )
-        return com.dose.medication.domain.Json.stringify(doc)
+        return com.amwolfstein.dose.domain.Json.stringify(doc)
     }
 
     /** Parses and validates a backup document. Throws [BackupException] on any problem. */

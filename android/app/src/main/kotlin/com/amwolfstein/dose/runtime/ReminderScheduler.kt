@@ -1,10 +1,10 @@
-package com.dose.medication.runtime
+package com.amwolfstein.dose.runtime
 
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import com.dose.medication.reminders.ReminderReceiver
+import com.amwolfstein.dose.reminders.ReminderReceiver
 
 /**
  * Wraps AlarmManager for one-shot reminders. There is at most one alarm per medication,
