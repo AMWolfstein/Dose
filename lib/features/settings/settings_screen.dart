@@ -4,11 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/providers.dart';
+import '../../core/updater.dart';
 import '../../l10n/s.dart';
 import '../../ui/dialogs.dart';
 import '../../ui/widgets.dart';
 
-const appVersion = '1.0.0';
 const snoozeChoices = [5, 10, 15, 30];
 
 class SettingsTab extends ConsumerWidget {
@@ -166,6 +166,48 @@ class _SettingsList extends ConsumerWidget {
     );
 
     final actions = ref.read(actionsProvider);
+    final upd = ref.watch(updateProvider);
+    final updater = ref.read(updateProvider.notifier);
+    final release = upd.release;
+    final v = fmt.digits(release?.version ?? '');
+
+    final busy =
+        upd.phase == UpdatePhase.checking ||
+        upd.phase == UpdatePhase.downloading;
+    final (updateTitle, updateDetail, updateIcon) = switch (upd.phase) {
+      UpdatePhase.checking => (s.t('upd_checking'), null, Icons.sync_rounded),
+      UpdatePhase.upToDate => (
+        s.t('upd_current'),
+        null,
+        Icons.check_circle_rounded,
+      ),
+      UpdatePhase.available => (
+        s.t('upd_available', {'v': v}),
+        null,
+        Icons.system_update_rounded,
+      ),
+      UpdatePhase.downloading => (
+        s.t('upd_downloading', {'v': v}),
+        null,
+        Icons.downloading_rounded,
+      ),
+      UpdatePhase.ready => (
+        s.t('upd_ready', {'v': v}),
+        null,
+        Icons.system_update_rounded,
+      ),
+      UpdatePhase.error => (
+        s.t('upd_check'),
+        errorMessage(s, NativeException(upd.errorCode ?? 'failed')),
+        Icons.error_outline_rounded,
+      ),
+      UpdatePhase.idle => (s.t('upd_check'), null, Icons.refresh_rounded),
+    };
+    final updateAction = switch (upd.phase) {
+      UpdatePhase.available => (s.t('upd_download'), updater.downloadNow),
+      UpdatePhase.ready => (s.t('upd_install'), updater.install),
+      _ => null,
+    };
 
     return TabPage(
       title: s.t('tab_settings'),
@@ -282,12 +324,59 @@ class _SettingsList extends ConsumerWidget {
                 ],
               ),
               footer('${s.t('export_desc')} ${s.t('import_desc')}'),
+              SectionLabel(s.t('section_updates')),
+              TileGroup(
+                children: [
+                  switchRow(
+                    s.t('upd_auto'),
+                    upd.info?.autoUpdate ?? true,
+                    updater.setAuto,
+                  ),
+                  ListTile(
+                    minTileHeight: 64,
+                    contentPadding: const EdgeInsetsDirectional.only(
+                      start: 16,
+                      end: 8,
+                    ),
+                    leading: busy
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(strokeWidth: 3),
+                          )
+                        : Icon(
+                            updateIcon,
+                            color: upd.phase == UpdatePhase.error
+                                ? scheme.error
+                                : scheme.primary,
+                          ),
+                    title: Text(updateTitle),
+                    subtitle: updateDetail == null ? null : Text(updateDetail),
+                    trailing: updateAction == null
+                        ? null
+                        : FilledButton.tonal(
+                            onPressed: updateAction.$2,
+                            child: Text(updateAction.$1),
+                          ),
+                    onTap: busy || updateAction != null ? null : updater.check,
+                  ),
+                  if (upd.info != null && !upd.info!.canInstall)
+                    statusRow(
+                      ok: false,
+                      title: s.t('upd_perm'),
+                      detail: s.t('upd_perm_desc'),
+                      action: s.t('perm_open_settings'),
+                      onAction: () => guarded(updater.openInstallPermission),
+                    ),
+                ],
+              ),
+              footer(s.t('upd_auto_desc')),
               SectionLabel(s.t('section_about')),
               TileGroup(
                 children: [
                   InfoTile(
                     title: s.t('version'),
-                    value: fmt.digits(appVersion),
+                    value: fmt.digits(upd.info?.versionName ?? ''),
                   ),
                 ],
               ),

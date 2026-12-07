@@ -1,11 +1,22 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Release signing. Updates installed over an existing install must be signed with the same key,
+// so keep the keystore safe. Values come from android/key.properties (local, git-ignored) or, in
+// CI, from the same names as environment variables.
+val keyProps = Properties().apply {
+    val f = rootProject.file("key.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun signingValue(name: String): String? = keyProps.getProperty(name) ?: System.getenv("DOSE_" + name)
+
 android {
-    namespace = "com.dose.medication"
+    namespace = "com.amwolfstein.dose"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,7 +26,7 @@ android {
     }
 
     defaultConfig {
-                applicationId = "com.dose.medication"
+        applicationId = "com.amwolfstein.dose"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 26 // Notification channels, exact alarms via AlarmManager, Chronometer countdown
@@ -28,11 +39,22 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        val storePath = signingValue("storeFile")
+        if (storePath != null) {
+            create("release") {
+                storeFile = file(storePath)
+                storePassword = signingValue("storePassword")
+                keyAlias = signingValue("keyAlias")
+                keyPassword = signingValue("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // No keystore is committed. Release APKs are signed with the debug key
-            // so they install for testing; supply a real signing config before distribution.
-            signingConfig = signingConfigs.getByName("debug")
+            // Falls back to the debug key only when no release keystore is configured.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             isMinifyEnabled = false
             isShrinkResources = false
         }

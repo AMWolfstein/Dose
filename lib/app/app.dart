@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/providers.dart';
+import '../core/updater.dart';
 import '../l10n/s.dart';
 import '../ui/theme.dart';
 import 'shell.dart';
@@ -19,6 +20,10 @@ class _DoseAppState extends ConsumerState<DoseApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Automatic update check (throttled natively-side by the last check time).
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => ref.read(updateProvider.notifier).autoCheck(),
+    );
   }
 
   @override
@@ -33,6 +38,7 @@ class _DoseAppState extends ConsumerState<DoseApp> with WidgetsBindingObserver {
     // change while the app is in the background. Re-sync on return.
     if (state == AppLifecycleState.resumed) {
       ref.read(snapshotProvider.notifier).reconcileAndRefresh();
+      ref.read(updateProvider.notifier).autoCheck();
     }
   }
 

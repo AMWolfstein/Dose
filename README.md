@@ -1,7 +1,8 @@
 # جرعتي | Dose
 
 A complete, offline Android medication reminder and tracker. Flutter/Dart for the UI, Kotlin for
-scheduling, notifications, widgets and storage. No accounts, ads, analytics or network access.
+scheduling, notifications, widgets and storage. No accounts, ads or analytics. The only network use is the
+self-updater, which reads this repository's GitHub releases.
 
 > Dose tracks the schedule you enter. It gives no medical advice. Follow the instructions given by
 > your doctor or pharmacist.
@@ -16,6 +17,8 @@ scheduling, notifications, widgets and storage. No accounts, ads, analytics or n
 - **Alarm** or **Schedule-only** reminders per medication; exact alarms with permission handling;
   notification actions (Taken, Snooze); default snooze 10 minutes.
 - **Home-screen widgets**: 2x2, 3x2 (with Taken), 4x2 (list).
+- **Self-update from GitHub Releases**: automatic check (at most every 6 hours, on start and resume),
+  background download on unmetered networks, then a prompt to install. See [Updates](#updates).
 - **Backup**: versioned JSON export/import through the system file picker; the whole file is
   validated first and the restore is one database transaction.
 
@@ -40,6 +43,31 @@ Built on Material 3 Expressive with `material_ui` from the start, inspired by Go
 - Large collapsing app bars, grouped rounded tile lists, filter chips, segmented buttons, tonal icon buttons.
 - No blur, glass or shaders: only the visible tab is built and the schedule preview is debounced.
   None of this has been profiled on a device.
+
+## Updates
+
+On start and when the app returns to the foreground (at most every 6 hours) Dose asks
+`api.github.com/repos/AMWolfstein/Dose/releases/latest`. If the release is newer than the installed
+version it downloads the APK for the device's ABI, in the background, unless the connection is
+metered (then it only tells you). It then asks whether to install. Settings → App updates has the
+switch, a manual check, and a shortcut to the "Install unknown apps" permission.
+
+Safety checks before anything is installed: the download URL must be under this repository's
+`releases/download/` path; the file must be a Dose APK with a higher version code; and it must be
+signed with the same key as the installed app. Android itself always shows its own install
+confirmation; apps cannot update silently.
+
+### Publishing a release
+
+1. Bump `version:` in `pubspec.yaml` (for example `1.2.0+3`), commit and push.
+2. Push the tag: `git tag v1.2.0 && git push origin v1.2.0`.
+3. `.github/workflows/release.yml` builds, tests and publishes the per-ABI APKs
+   (`app-arm64-v8a-release.apk`, ...) as a GitHub Release. Asset names must contain the ABI name.
+
+Every release **must be signed with the same release key** or devices will refuse the update. Keep the
+keystore safe and add `KEYSTORE_BASE64` (`base64 -w0 dose-release.jks`) and `KEYSTORE_PASSWORD` as
+repository secrets. For local builds put `storeFile`, `storePassword`, `keyAlias`, `keyPassword`
+in `android/key.properties` (git-ignored).
 
 ## Scheduling rules
 
@@ -69,7 +97,7 @@ android/app/src/main/kotlin/com/dose/medication/
   runtime/ ReminderScheduler (AlarmManager), Notifier, DoseRuntime
   reminders/ receivers for alarm, notification actions, boot/update/clock changes
   widget/  AppWidgetProviders
-  bridge/  NativeBridge (MethodChannel com.dose.medication/native)
+  bridge/  NativeBridge (MethodChannel com.amwolfstein.dose/native)
 ```
 
 The native `DoseService` over SQLite is the only place data changes. The UI sends commands and
@@ -83,6 +111,8 @@ work runs on one serialized thread; receivers use `goAsync`.
 | --- | --- | --- |
 | `POST_NOTIFICATIONS` (13+) | Show reminders | Settings shows a prompt to enable it |
 | `SCHEDULE_EXACT_ALARM` (12+) | On-time reminders | Falls back to inexact alarms; Settings explains and opens the system page |
+| `INTERNET` | Check and download updates from this repository's GitHub releases | No update checks; reminders are unaffected |
+| `REQUEST_INSTALL_PACKAGES` | Let the app hand its own update to the system installer | Settings shows "Allow installing updates" and opens the system page; downloads still work |
 | `RECEIVE_BOOT_COMPLETED` | Re-arm alarms after restart | Reminders resume when the app is next opened |
 
 ### Known Android limitations
@@ -113,13 +143,16 @@ flutter test                              # Dart unit + widget tests
 flutter build apk --release
 ```
 
-The release build is signed with the debug key so it installs for testing. Add your own signing
-config in `android/app/build.gradle.kts` before distributing.
+The release build is signed with the key from `android/key.properties` (or `DOSE_*` environment
+variables in CI), falling back to the debug key when none is configured. Debug-key builds cannot be
+updated by release builds.
 
 SDK targets: `minSdk 26`, `targetSdk`/`compileSdk` from Flutter's defaults (see `android/app/build.gradle.kts`).
 
 ## Tests
 
+- `test/updater_test.dart`: version comparison and the update flow (throttle, metered, errors,
+  permission) with a fake backend.
 - `test/validation_test.dart`, `format_test.dart`, `strings_test.dart`: input rules, formatting and
   plurals, and that every string key exists in both languages.
 - `test/app_test.dart`: widget tests with an in-memory backend: empty/overdue/planned states, live
@@ -132,6 +165,6 @@ SDK targets: `minSdk 26`, `targetSdk`/`compileSdk` from Flutter's defaults (see 
 ## Not verified here
 
 This project was built and tested in a headless Linux container. These were **not** exercised and
-need a physical device or emulator: alarm delivery timing, Doze/App Standby behaviour, reboot
+need a physical device or emulator: the update download/installer flow against a real release, alarm delivery timing, Doze/App Standby behaviour, reboot
 restore, notification actions on a locked screen, widget rendering on launchers, the system file
 picker flow, dynamic colour on a real wallpaper and scrolling smoothness. Treat them as open items before release.

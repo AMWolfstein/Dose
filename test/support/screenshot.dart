@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:dose/core/updater.dart';
 import 'package:dose/app/app.dart';
 import 'package:dose/core/providers.dart';
 import 'package:flutter/rendering.dart';
@@ -62,6 +63,7 @@ Future<void> shoot(
       child: ProviderScope(
         overrides: [
           backendProvider.overrideWithValue(backend),
+          updateBackendProvider.overrideWithValue(FakeUpdateBackend()),
           clockProvider.overrideWithValue(() => nowMs),
           tickProvider.overrideWith((ref) => Stream<int>.value(nowMs)),
         ],

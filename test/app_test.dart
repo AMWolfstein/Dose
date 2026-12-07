@@ -1,3 +1,4 @@
+import 'package:dose/core/updater.dart';
 import 'package:dose/app/app.dart';
 import 'package:dose/app/shell.dart';
 import 'package:dose/core/models.dart';
@@ -27,6 +28,7 @@ Future<void> pumpApp(
     ProviderScope(
       overrides: [
         backendProvider.overrideWithValue(backend),
+        updateBackendProvider.overrideWithValue(FakeUpdateBackend()),
         clockProvider.overrideWithValue(() => clock),
         tickProvider.overrideWith((ref) => Stream<int>.value(clock)),
       ],

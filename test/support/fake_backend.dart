@@ -1,4 +1,5 @@
 import 'package:dose/core/backend.dart';
+import 'package:dose/core/updater.dart';
 import 'package:dose/core/models.dart';
 
 /// In-memory backend for widget tests. Implements only the rules the tests rely on:
@@ -292,3 +293,58 @@ Medication testMed({
   reminderAt: null,
   createdAt: 0,
 );
+
+/// Updater fake: no network, configurable latest release.
+class FakeUpdateBackend implements UpdateBackend {
+  FakeUpdateBackend({
+    this.current = '1.0.0',
+    this.latest,
+    this.autoUpdate = true,
+    this.canInstall = true,
+    this.metered = false,
+    this.failWith,
+  });
+
+  final String current;
+  UpdateInfo? latest;
+  bool autoUpdate;
+  bool canInstall;
+  bool metered;
+  String? failWith;
+  int lastCheckAt = 0;
+  bool downloaded = false;
+  final List<String> calls = [];
+
+  @override
+  Future<UpdaterInfo> info() async => UpdaterInfo(
+    versionName: current,
+    autoUpdate: autoUpdate,
+    canInstall: canInstall,
+    metered: metered,
+    lastCheckAt: lastCheckAt,
+    downloaded: downloaded,
+  );
+
+  @override
+  Future<void> setAutoUpdate(bool value) async => autoUpdate = value;
+
+  @override
+  Future<void> openInstallPermission() async => calls.add('permission');
+
+  @override
+  Future<UpdateInfo?> fetchLatest() async {
+    calls.add('fetch');
+    if (failWith != null) throw NativeException(failWith!);
+    lastCheckAt = DateTime.now().millisecondsSinceEpoch;
+    return latest;
+  }
+
+  @override
+  Future<void> download(String url) async {
+    calls.add('download');
+    downloaded = true;
+  }
+
+  @override
+  Future<void> install() async => calls.add('install');
+}
