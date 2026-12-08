@@ -55,7 +55,7 @@ class TodayCard extends ConsumerWidget {
                 child: CustomPaint(
                   painter: _RingPainter(
                     progress: value,
-                    track: scheme.surfaceContainerHighest,
+                    track: scheme.outlineVariant,
                     color: scheme.primary,
                   ),
                   child: Center(
@@ -315,7 +315,7 @@ class MedicationRow extends ConsumerWidget {
             final due = med.nextDueAt!;
             final overdue = due <= now;
             return Material(
-              color: scheme.surfaceContainerLow,
+              color: scheme.surfaceContainerHigh,
               child: InkWell(
                 onTap: () => openDetails(context, med.id),
                 child: Padding(

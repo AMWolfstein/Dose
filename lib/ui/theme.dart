@@ -45,10 +45,14 @@ ThemeData buildTheme(ColorScheme scheme) {
       },
     ),
     cardTheme: CardThemeData(
-      color: scheme.surfaceContainerLow,
+      // A step above the page plus a hairline outline, so cards read in light and dark.
+      color: scheme.surfaceContainerHigh,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: scheme.surfaceContainer,
