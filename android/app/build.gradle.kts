@@ -47,6 +47,9 @@ android {
                 storePassword = signingValue("storePassword")
                 keyAlias = signingValue("keyAlias")
                 keyPassword = signingValue("keyPassword")
+                // Some OEM installers (ColorOS) reject APKs that only carry a v2 signature.
+                enableV1Signing = true
+                enableV2Signing = true
             }
         }
     }
