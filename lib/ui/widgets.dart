@@ -156,10 +156,8 @@ class InfoTile extends StatelessWidget {
                       ),
                     if (onTap != null && !destructive)
                       Icon(
-                        // Points the other way in right-to-left layouts.
-                        Directionality.of(context) == TextDirection.rtl
-                            ? Icons.chevron_left_rounded
-                            : Icons.chevron_right_rounded,
+                        // The glyph mirrors itself in right-to-left layouts.
+                        Icons.chevron_right_rounded,
                         color: scheme.outline,
                       ),
                   ],
