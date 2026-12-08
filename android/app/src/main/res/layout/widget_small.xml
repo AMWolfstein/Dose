@@ -7,38 +7,61 @@
     android:orientation="vertical"
     android:padding="14dp">
 
-    <TextView
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/widget_label_next"
-        android:textColor="@color/widget_secondary"
-        android:textSize="12sp" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <ImageView android:layout_width="26dp" android:layout_height="26dp" android:background="@drawable/widget_badge" android:padding="5dp" android:src="@drawable/ic_widget_pill" android:importantForAccessibility="no" />
+        <TextView
+            android:id="@+id/w_label"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:maxLines="1"
+            android:text="@string/widget_label_next"
+            android:textColor="@color/widget_secondary"
+            android:textSize="12sp" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/w_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:maxLines="2"
+        android:layout_marginTop="8dp"
         android:ellipsize="end"
+        android:maxLines="1"
         android:textColor="@color/widget_text"
         android:textSize="16sp"
         android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/w_owner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textColor="@color/widget_secondary"
+        android:textSize="12sp" />
+
+    <Space android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
 
     <Chronometer
         android:id="@+id/w_countdown"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textColor="@color/widget_accent"
-        android:textSize="22sp"
-        android:textStyle="bold" />
+        android:fontFamily="sans-serif-light"
+        android:textColor="@color/widget_text"
+        android:textSize="34sp" />
 
     <TextView
         android:id="@+id/w_status"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-light"
         android:textColor="@color/widget_overdue"
-        android:textSize="14sp"
-        android:textStyle="bold" />
+        android:textSize="26sp" />
 
     <TextView
         android:id="@+id/w_due"
@@ -47,5 +70,21 @@
         android:maxLines="1"
         android:ellipsize="end"
         android:textColor="@color/widget_secondary"
-        android:textSize="12sp" />
+        android:textSize="11sp" />
+
+    <TextView
+        android:id="@+id/w_taken"
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/widget_button_overdue_bg"
+        android:drawablePadding="6dp"
+        android:drawableStart="@drawable/ic_widget_check"
+        android:drawableTint="@color/widget_surface"
+        android:gravity="center"
+        android:paddingHorizontal="12dp"
+        android:textColor="@color/widget_surface"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
 </LinearLayout>

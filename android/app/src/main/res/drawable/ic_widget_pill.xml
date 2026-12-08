@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group android:pivotX="12" android:pivotY="12" android:rotation="45">
+        <path android:fillColor="@color/widget_on_container"
+            android:pathData="M7,11 V6.5 A5,5 0 0,1 17,6.5 V11 Z" />
+        <path android:fillColor="@color/widget_on_container"
+            android:pathData="M7,13.4 H17 V17.5 A5,5 0 0,1 7,17.5 Z" />
+    </group>
+</vector>

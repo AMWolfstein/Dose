@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- iOS-inspired semantic palette, dark appearance -->
-    <color name="widget_surface">#FF1C1C1E</color>
-    <color name="widget_text">#FFFFFFFF</color>
-    <color name="widget_secondary">#FF8E8E93</color>
-    <color name="widget_accent">#FF0A84FF</color>
-    <color name="widget_accent_text">#FFFFFFFF</color>
-    <color name="widget_overdue">#FFFF453A</color>
+    <color name="widget_surface">#FF1D2024</color>
+    <color name="widget_item">#FF282A2F</color>
+    <color name="widget_text">#FFE2E2E9</color>
+    <color name="widget_secondary">#FFC4C6D0</color>
+    <color name="widget_accent">#FFADC6FF</color>
+    <color name="widget_accent_text">#FF002E69</color>
+    <color name="widget_container">#FF124694</color>
+    <color name="widget_on_container">#FFD8E2FF</color>
+    <color name="widget_overdue">#FFFFB4AB</color>
+    <color name="widget_overdue_container">#FF93000A</color>
+    <color name="widget_on_overdue_container">#FFFFDAD6</color>
 </resources>
