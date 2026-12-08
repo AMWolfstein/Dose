@@ -20,11 +20,14 @@ class ReminderScheduler(private val context: Context) {
     private val alarmManager: AlarmManager =
         context.getSystemService(AlarmManager::class.java)
 
-    fun exactAlarmsAvailable(): Boolean = alarmManager.canScheduleExactAlarms()
+    // Before Android 12 exact alarms need no special access, and the method does not exist.
+    fun exactAlarmsAvailable(): Boolean =
+        android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S ||
+            alarmManager.canScheduleExactAlarms()
 
     fun set(medicationId: Long, atMillis: Long) {
         val pending = pendingIntent(medicationId, create = true) ?: return
-        if (alarmManager.canScheduleExactAlarms()) {
+        if (exactAlarmsAvailable()) {
             alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
         } else {
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
