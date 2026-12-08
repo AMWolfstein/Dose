@@ -284,4 +284,78 @@ class DoseServiceTest {
         )
         assertEquals(10, service.settings().snoozeMinutes)
     }
+
+    @Test
+    fun medicationsBelongToTheChosenProfileAndMoveBetweenProfiles() {
+        val sara = service.createProfile("Sara", 2)
+        val id = service.createMedication(eightHours.copy(profileId = sara), FirstDose.Taken(at(2026, 5, 1, 8)))
+        assertEquals(sara, view(id).medication.profileId)
+        service.updateMedication(id, eightHours, null)
+        assertEquals(DEFAULT_PROFILE_ID, view(id).medication.profileId)
+    }
+
+    @Test
+    fun medicationForMissingProfileIsRejected() {
+        assertEquals(
+            ErrorCode.NOT_FOUND,
+            assertThrows(DoseException::class.java) {
+                service.createMedication(eightHours.copy(profileId = 42), FirstDose.Taken(at(2026, 5, 1, 8)))
+            }.code,
+        )
+    }
+
+    @Test
+    fun deletingAProfileRemovesItsMedicationsAndDoses() {
+        val sara = service.createProfile("Sara", 2)
+        val mine = service.createMedication(eightHours, FirstDose.Taken(at(2026, 5, 1, 8)))
+        val hers = service.createMedication(eightHours.copy(profileId = sara), FirstDose.Taken(at(2026, 5, 1, 9)))
+        assertEquals(listOf(hers), service.deleteProfile(sara))
+        val snap = service.snapshot()
+        assertEquals(listOf(mine), snap.medications.map { it.medication.id })
+        assertEquals(listOf(mine), snap.doses.map { it.medicationId }.distinct())
+        assertEquals(1, snap.profiles.size)
+    }
+
+    @Test
+    fun theLastProfileCannotBeDeleted() {
+        assertEquals(
+            ErrorCode.INVALID_STATE,
+            assertThrows(DoseException::class.java) { service.deleteProfile(DEFAULT_PROFILE_ID) }.code,
+        )
+    }
+
+    @Test
+    fun profileNamesAndColoursAreValidated() {
+        for ((name, color) in listOf("  " to 0, "x".repeat(Limits.PROFILE_NAME_MAX + 1) to 0, "Ok" to 99)) {
+            assertEquals(
+                ErrorCode.INVALID_PROFILE,
+                assertThrows(DoseException::class.java) { service.createProfile(name, color) }.code,
+            )
+        }
+        val id = service.createProfile("  Sara ", 1)
+        service.updateProfile(id, "Sarah", 4)
+        assertEquals(Profile(id, "Sarah", 4, nowMs), service.listProfiles().last())
+    }
+
+    @Test
+    fun restoreReplacesProfilesToo() {
+        val sara = service.createProfile("Sara", 2)
+        service.createMedication(eightHours.copy(profileId = sara), FirstDose.Taken(at(2026, 5, 1, 8)))
+        val json = service.exportBackup()
+        service.deleteProfile(sara)
+        service.restore(BackupCodec.parse(json))
+        val snap = service.snapshot()
+        assertEquals(listOf("", "Sara"), snap.profiles.map { it.name })
+        assertEquals(sara, snap.medications.single().medication.profileId)
+    }
+
+    @Test
+    fun ownerLabelIsShownOnlyWithSeveralProfiles() {
+        val one = service.listProfiles()
+        assertNull(ownerLabel(one, DEFAULT_PROFILE_ID, "Me"))
+        val sara = service.createProfile("Sara", 2)
+        val two = service.listProfiles()
+        assertEquals("Me", ownerLabel(two, DEFAULT_PROFILE_ID, "Me"))
+        assertEquals("Sara", ownerLabel(two, sara, "Me"))
+    }
 }

@@ -41,7 +41,8 @@ class BackupCodecTest {
         meds: List<Medication> = listOf(med()),
         doses: List<DoseRecord> = listOf(dose(1), dose(2)),
         settings: Map<String, String> = Settings().toMap(),
-    ) = BackupCodec.encode(meds, doses, settings, exportedAt)
+        profiles: List<Profile> = listOf(Profile(DEFAULT_PROFILE_ID, "", 0, 0L)),
+    ) = BackupCodec.encode(profiles, meds, doses, settings, exportedAt)
 
     private fun reasonOf(text: String): BackupCodec.BackupException.Reason =
         assertThrows(BackupCodec.BackupException::class.java) { BackupCodec.parse(text) }.reason
@@ -86,7 +87,7 @@ class BackupCodecTest {
 
     @Test
     fun rejectsNewerSchemaVersion() {
-        val text = encode().replace("\"schemaVersion\":1", "\"schemaVersion\":2")
+        val text = encode().replace("\"schemaVersion\":2", "\"schemaVersion\":99")
         assertEquals(BackupCodec.BackupException.Reason.UNSUPPORTED_VERSION, reasonOf(text))
     }
 
@@ -143,5 +144,32 @@ class BackupCodecTest {
     fun missingRequiredFieldIsReported() {
         val text = encode().replace("\"exportedAt\":$exportedAt,", "")
         assertEquals(BackupCodec.BackupException.Reason.MISSING_FIELD, reasonOf(text))
+    }
+
+    @Test
+    fun profilesRoundTripAndMedicationsKeepTheirOwner() {
+        val profiles = listOf(Profile(1, "", 0, 0L), Profile(2, "Sara", 3, 5L))
+        val parsed = BackupCodec.parse(encode(meds = listOf(med(1).copy(profileId = 2)), profiles = profiles))
+        assertEquals(profiles, parsed.profiles)
+        assertEquals(2L, parsed.medications.single().profileId)
+    }
+
+    @Test
+    fun versionOneBackupsGoToTheDefaultProfile() {
+        val text = encode()
+            .replace("\"schemaVersion\":2", "\"schemaVersion\":1")
+            .replace(Regex("\"profiles\":\\[.*?\\],"), "")
+            .replace(",\"profileId\":1", "")
+        val parsed = BackupCodec.parse(text)
+        assertEquals(listOf(DEFAULT_PROFILE_ID), parsed.profiles.map { it.id })
+        assertEquals(DEFAULT_PROFILE_ID, parsed.medications.single().profileId)
+    }
+
+    @Test
+    fun medicationOfUnknownProfileIsRefused() {
+        assertEquals(
+            BackupCodec.BackupException.Reason.UNKNOWN_REFERENCE,
+            reasonOf(encode(meds = listOf(med(1).copy(profileId = 7)))),
+        )
     }
 }

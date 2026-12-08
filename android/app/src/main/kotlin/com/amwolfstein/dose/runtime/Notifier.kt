@@ -88,7 +88,7 @@ class Notifier(private val context: Context) {
      * Posts the reminder for [med] whose due instance is [dueAt]. Replaces any previous
      * notification for the same medication, so there is never more than one.
      */
-    fun postReminder(med: Medication, dueAt: Long, now: Long, settings: Settings) {
+    fun postReminder(med: Medication, dueAt: Long, now: Long, settings: Settings, owner: String? = null) {
         if (!canNotify()) return
         val ctx = localized(context, settings.language)
         val channel = when {
@@ -130,7 +130,7 @@ class Notifier(private val context: Context) {
 
         val builder = Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_dose)
-            .setContentTitle(med.name)
+            .setContentTitle(if (owner == null) med.name else "${med.name} · $owner")
             .setContentText(
                 listOfNotNull(med.dosage, text).joinToString(" · "),
             )

@@ -36,7 +36,34 @@ data class Medication(
     val snoozeUntil: Long?,
     val createdAt: Long,
     val updatedAt: Long,
+    /** The person this medication is for. Defaults to the first profile. */
+    val profileId: Long = DEFAULT_PROFILE_ID,
 )
+
+/** Id of the profile that always exists first; existing data belongs to it. */
+const val DEFAULT_PROFILE_ID = 1L
+
+/**
+ * A person whose medications are tracked on this device (you, a child, a partner...).
+ * An empty [name] on the default profile is shown by the UI as the localized "Me".
+ */
+data class Profile(
+    val id: Long,
+    val name: String,
+    /** Index into the UI's colour palette. */
+    val color: Int,
+    val createdAt: Long,
+)
+
+/**
+ * Whose medication this is, for notifications and widgets. Null when there is only one profile
+ * (the name would add nothing). [me] is the localized label for the default, unnamed profile.
+ */
+fun ownerLabel(profiles: List<Profile>, profileId: Long, me: String): String? {
+    if (profiles.size < 2) return null
+    val p = profiles.firstOrNull { it.id == profileId } ?: return null
+    return p.name.ifEmpty { me }
+}
 
 data class DoseRecord(
     val id: Long,
@@ -93,6 +120,9 @@ data class Settings(
 /** Input limits shared by the domain, UI validation and backup validation. */
 object Limits {
     const val NAME_MAX = 80
+    const val PROFILE_NAME_MAX = 40
+    const val MAX_PROFILES = 20
+    const val PROFILE_COLORS = 8
     const val DOSAGE_MAX = 60
     const val INTERVAL_MIN_MINUTES = 1
     const val INTERVAL_MAX_MINUTES = 30 * 24 * 60 // 30 days
@@ -122,4 +152,5 @@ data class Snapshot(
     val medications: List<MedicationView>,
     val doses: List<DoseRecord>,
     val settings: Settings,
+    val profiles: List<Profile> = emptyList(),
 )

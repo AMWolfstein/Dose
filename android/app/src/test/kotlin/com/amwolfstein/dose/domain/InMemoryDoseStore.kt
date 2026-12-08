@@ -2,6 +2,8 @@ package com.amwolfstein.dose.domain
 
 /** Test double with the same semantics as SqliteDoseStore: transactions roll back on failure. */
 class InMemoryDoseStore : DoseStore {
+    private var profiles = LinkedHashMap<Long, Profile>(mapOf(DEFAULT_PROFILE_ID to Profile(DEFAULT_PROFILE_ID, "", 0, 0L)))
+    private var nextProfileId = 2L
     private var meds = LinkedHashMap<Long, Medication>()
     private var doses = LinkedHashMap<Long, DoseRecord>()
     private var settings = LinkedHashMap<String, String>()
@@ -9,6 +11,8 @@ class InMemoryDoseStore : DoseStore {
     private var nextDoseId = 1L
 
     override fun <T> inTransaction(block: () -> T): T {
+        val savedProfiles = LinkedHashMap(profiles)
+        val savedNextProfile = nextProfileId
         val savedMeds = LinkedHashMap(meds)
         val savedDoses = LinkedHashMap(doses)
         val savedSettings = LinkedHashMap(settings)
@@ -17,6 +21,8 @@ class InMemoryDoseStore : DoseStore {
         try {
             return block()
         } catch (t: Throwable) {
+            profiles = savedProfiles
+            nextProfileId = savedNextProfile
             meds = savedMeds
             doses = savedDoses
             settings = savedSettings
@@ -24,6 +30,28 @@ class InMemoryDoseStore : DoseStore {
             nextDoseId = savedNextDose
             throw t
         }
+    }
+
+    override fun listProfiles(): List<Profile> = profiles.values.sortedBy { it.id }
+    override fun getProfile(id: Long): Profile? = profiles[id]
+
+    override fun insertProfile(profile: Profile): Long {
+        val id = if (profile.id > 0) profile.id else nextProfileId
+        if (profile.id <= 0) nextProfileId++ else nextProfileId = maxOf(nextProfileId, profile.id + 1)
+        profiles[id] = profile.copy(id = id)
+        return id
+    }
+
+    override fun updateProfile(profile: Profile) {
+        check(profiles.containsKey(profile.id)) { "Profile ${profile.id} not found" }
+        profiles[profile.id] = profile
+    }
+
+    override fun deleteProfile(id: Long) {
+        val removed = meds.values.filter { it.profileId == id }.map { it.id }.toSet()
+        meds.keys.removeAll(removed)
+        doses.values.removeAll { it.medicationId in removed }
+        profiles.remove(id)
     }
 
     override fun listMedications(): List<Medication> = meds.values.sortedBy { it.id }
@@ -89,7 +117,14 @@ class InMemoryDoseStore : DoseStore {
 
     override fun allSettings(): Map<String, String> = LinkedHashMap(settings)
 
-    override fun replaceAll(meds: List<Medication>, doses: List<DoseRecord>, settings: Map<String, String>) {
+    override fun replaceAll(
+        profiles: List<Profile>,
+        meds: List<Medication>,
+        doses: List<DoseRecord>,
+        settings: Map<String, String>,
+    ) {
+        this.profiles = LinkedHashMap(profiles.associateBy { it.id })
+        nextProfileId = (profiles.maxOfOrNull { it.id } ?: 0L) + 1
         this.meds = LinkedHashMap(meds.associateBy { it.id })
         this.doses = LinkedHashMap(doses.associateBy { it.id })
         this.settings = LinkedHashMap(settings)

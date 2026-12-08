@@ -12,6 +12,7 @@ import android.widget.RemoteViews
 import com.amwolfstein.dose.MainActivity
 import com.amwolfstein.dose.R
 import com.amwolfstein.dose.domain.MedStatus
+import com.amwolfstein.dose.domain.ownerLabel
 import com.amwolfstein.dose.domain.MedicationView
 import com.amwolfstein.dose.reminders.DoseActionReceiver
 import com.amwolfstein.dose.runtime.DoseRuntime
@@ -44,15 +45,22 @@ object DoseWidgets {
             val manager = AppWidgetManager.getInstance(app)
             val ctx = Notifier.localized(app, snapshot.settings.language)
             val time = Notifier.timeFormat(snapshot.settings.language)
+            val me = ctx.getString(R.string.profile_me)
+            val owners = snapshot.medications.associate { v ->
+                v.medication.id to ownerLabel(snapshot.profiles, v.medication.profileId, me)
+            }
             for (kind in WidgetKind.entries) {
                 val ids = manager.getAppWidgetIds(ComponentName(app, kind.providerClass))
                 for (id in ids) {
-                    val views = render(ctx, app, kind, upcoming, snapshot.now, time)
+                    val views = render(ctx, app, kind, upcoming, snapshot.now, time, owners)
                     manager.updateAppWidget(id, views)
                 }
             }
         }
     }
+
+    private fun labelled(v: MedicationView, owners: Map<Long, String?>): String =
+        owners[v.medication.id]?.let { "${v.medication.name} · $it" } ?: v.medication.name
 
     private fun render(
         ctx: Context,
@@ -61,6 +69,7 @@ object DoseWidgets {
         upcoming: List<MedicationView>,
         now: Long,
         time: DateFormat,
+        owners: Map<Long, String?>,
     ): RemoteViews {
         val views = RemoteViews(app.packageName, kind.layout)
         views.setOnClickPendingIntent(R.id.w_root, openAppIntent(app))
@@ -77,7 +86,7 @@ object DoseWidgets {
                     if (kind == WidgetKind.MEDIUM) views.setViewVisibility(R.id.w_taken, View.GONE)
                 } else {
                     val due = first.nextDueAt!!
-                    views.setTextViewText(R.id.w_title, first.medication.name)
+                    views.setTextViewText(R.id.w_title, labelled(first, owners))
                     val overdue = due <= now
                     views.setTextViewText(
                         R.id.w_due,
@@ -115,7 +124,7 @@ object DoseWidgets {
                     } else {
                         val due = item.nextDueAt!!
                         views.setViewVisibility(row.container, View.VISIBLE)
-                        views.setTextViewText(row.name, item.medication.name)
+                        views.setTextViewText(row.name, labelled(item, owners))
                         if (due <= now) {
                             views.setTextViewText(row.time, ctx.getString(R.string.widget_overdue_label))
                             hideCountdown(views, row.clock)

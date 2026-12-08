@@ -15,6 +15,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.amwolfstein.dose.domain.BackupCodec
 import com.amwolfstein.dose.domain.DoseException
+import com.amwolfstein.dose.domain.DEFAULT_PROFILE_ID
 import com.amwolfstein.dose.domain.DoseRecord
 import com.amwolfstein.dose.domain.DoseSource
 import com.amwolfstein.dose.domain.ErrorCode
@@ -149,6 +150,19 @@ class NativeBridge(private val activity: Activity) : MethodChannel.MethodCallHan
             }
             "importCancel" -> run(result) { _ ->
                 pendingImport = null
+                null
+            }
+            "createProfile" -> run(result) { rt ->
+                rt.service.createProfile(str(call, "name"), long(call, "color").toInt())
+            }
+            "updateProfile" -> run(result) { rt ->
+                rt.service.updateProfile(long(call, "id"), str(call, "name"), long(call, "color").toInt())
+                rt.reconcile()
+                null
+            }
+            "deleteProfile" -> run(result) { rt ->
+                rt.service.deleteProfile(long(call, "id")).forEach { rt.notifier.cancel(it) }
+                rt.reconcile()
                 null
             }
             "requestNotificationPermission" -> requestNotificationPermission(result)
@@ -372,6 +386,7 @@ class NativeBridge(private val activity: Activity) : MethodChannel.MethodCallHan
         "medications" to snapshot.medications.map { medicationMap(it) },
         "doses" to snapshot.doses.map { doseMap(it) },
         "settings" to settingsMap(snapshot.settings),
+        "profiles" to snapshot.profiles.map { mapOf("id" to it.id, "name" to it.name, "color" to it.color) },
         "permissions" to permissionsMap(),
     )
 
@@ -395,6 +410,7 @@ class NativeBridge(private val activity: Activity) : MethodChannel.MethodCallHan
             "nextDueAt" to v.nextDueAt,
             "reminderAt" to v.reminderAt,
             "createdAt" to m.createdAt,
+            "profileId" to m.profileId,
         )
     }
 
@@ -426,6 +442,7 @@ class NativeBridge(private val activity: Activity) : MethodChannel.MethodCallHan
         intervalMinutes = long(call, "intervalMinutes").toInt(),
         durationDays = optLong(call, "durationDays")?.toInt(),
         reminderOn = bool(call, "reminderOn"),
+        profileId = optLong(call, "profileId") ?: DEFAULT_PROFILE_ID,
     )
 
     private fun firstDose(call: MethodCall): FirstDose? {

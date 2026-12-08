@@ -3,13 +3,15 @@ package com.amwolfstein.dose.domain
 /**
  * Versioned local backup: medications, actual dose history and settings.
  *
- * Format (schemaVersion 1), UTF-8 JSON:
+ * Format (schemaVersion 2; version 1 files, which have no profiles, are still read and all their
+ * medications go to the default profile), UTF-8 JSON:
  * {
  *   "format": "dose-backup", "schemaVersion": 1, "exportedAt": <epoch ms>,
  *   "settings": { "language": "en", "theme": "system", ... },
+ *   "profiles": [ { "id", "name", "color", "createdAt" } ],
  *   "medications": [ { "id", "name", "dosage", "intervalMinutes", "planDueAt", "planSetAt",
  *                      "treatmentStartAt", "durationDays", "endAt", "mode", "status",
- *                      "pausedAt", "notifiedDueAt", "snoozeUntil", "createdAt", "updatedAt" } ],
+ *                      "pausedAt", "notifiedDueAt", "snoozeUntil", "createdAt", "updatedAt", "profileId" } ],
  *   "doses": [ { "id", "medicationId", "takenAt", "source", "requestId", "createdAt" } ]
  * }
  *
@@ -19,7 +21,7 @@ package com.amwolfstein.dose.domain
 object BackupCodec {
 
     const val FORMAT = "dose-backup"
-    const val SCHEMA_VERSION = 1
+    const val SCHEMA_VERSION = 2
     const val MAX_MEDICATIONS = 2_000
     const val MAX_DOSES = 500_000
     private const val FUTURE_SLACK_MS = 60_000L
@@ -33,12 +35,14 @@ object BackupCodec {
         val medications: List<Medication>,
         val doses: List<DoseRecord>,
         val settings: Map<String, String>,
+        val profiles: List<Profile> = listOf(Profile(DEFAULT_PROFILE_ID, "", 0, 0L)),
     ) {
         val medicationCount get() = medications.size
         val doseCount get() = doses.size
     }
 
     fun encode(
+        profiles: List<Profile>,
         medications: List<Medication>,
         doses: List<DoseRecord>,
         settings: Map<String, String>,
@@ -49,6 +53,9 @@ object BackupCodec {
             "schemaVersion" to SCHEMA_VERSION.toLong(),
             "exportedAt" to exportedAt,
             "settings" to LinkedHashMap(settings),
+            "profiles" to profiles.map { p ->
+                linkedMapOf<String, Any?>("id" to p.id, "name" to p.name, "color" to p.color.toLong(), "createdAt" to p.createdAt)
+            },
             "medications" to medications.map { m ->
                 linkedMapOf<String, Any?>(
                     "id" to m.id,
@@ -67,6 +74,7 @@ object BackupCodec {
                     "snoozeUntil" to m.snoozeUntil,
                     "createdAt" to m.createdAt,
                     "updatedAt" to m.updatedAt,
+                    "profileId" to m.profileId,
                 )
             },
             "doses" to doses.map { d ->
@@ -94,14 +102,27 @@ object BackupCodec {
 
         if (obj["format"] != FORMAT) throw BackupException(BackupException.Reason.WRONG_FORMAT, "format")
         val version = obj["schemaVersion"] as? Long ?: throw BackupException(BackupException.Reason.MISSING_FIELD, "schemaVersion")
-        if (version != SCHEMA_VERSION.toLong()) throw BackupException(BackupException.Reason.UNSUPPORTED_VERSION, "schemaVersion")
+        if (version != 1L && version != SCHEMA_VERSION.toLong()) throw BackupException(BackupException.Reason.UNSUPPORTED_VERSION, "schemaVersion")
         val exportedAt = ts(obj["exportedAt"], "exportedAt", required = true)!!
 
         val settings = parseSettings(obj["settings"])
 
+        val profiles = if (version == 1L) {
+            listOf(Profile(DEFAULT_PROFILE_ID, "", 0, 0L))
+        } else {
+            val array = list(obj["profiles"], "profiles")
+            if (array.isEmpty() || array.size > Limits.MAX_PROFILES) throw BackupException(BackupException.Reason.TOO_LARGE, "profiles")
+            array.mapIndexed { i, raw -> parseProfile(raw, "profiles[$i]") }
+        }
+        requireUnique(profiles.map { it.id }, "profiles.id")
+        val profileIds = profiles.map { it.id }.toSet()
+
         val medArray = list(obj["medications"], "medications")
         if (medArray.size > MAX_MEDICATIONS) throw BackupException(BackupException.Reason.TOO_LARGE, "medications")
-        val medications = medArray.mapIndexed { i, raw -> parseMedication(raw, "medications[$i]", exportedAt) }
+        val medications = medArray.mapIndexed { i, raw -> parseMedication(raw, "medications[$i]", exportedAt, version) }
+        for ((i, m) in medications.withIndex()) {
+            if (m.profileId !in profileIds) throw BackupException(BackupException.Reason.UNKNOWN_REFERENCE, "medications[$i].profileId")
+        }
         requireUnique(medications.map { it.id }, "medications.id")
         val medIds = medications.map { it.id }.toSet()
 
@@ -114,7 +135,7 @@ object BackupCodec {
             if (d.medicationId !in medIds) throw BackupException(BackupException.Reason.UNKNOWN_REFERENCE, "doses[$i].medicationId")
         }
 
-        return ParsedBackup(exportedAt, medications, doses, settings)
+        return ParsedBackup(exportedAt, medications, doses, settings, profiles)
     }
 
     private fun parseSettings(raw: Any?): Map<String, String> {
@@ -141,7 +162,16 @@ object BackupCodec {
 
     private val KNOWN_SETTINGS = Settings().toMap().keys
 
-    private fun parseMedication(raw: Any?, path: String, exportedAt: Long): Medication {
+    private fun parseProfile(raw: Any?, path: String): Profile {
+        val o = obj(raw, path)
+        val name = str(o["name"], "$path.name", required = true)!!.trim()
+        if (name.length > Limits.PROFILE_NAME_MAX) throw BackupException(BackupException.Reason.INVALID_FIELD, "$path.name")
+        val color = int(o["color"], "$path.color", 0, Limits.PROFILE_COLORS - 1)
+            ?: throw BackupException(BackupException.Reason.MISSING_FIELD, "$path.color")
+        return Profile(id(o["id"], "$path.id"), name, color, (o["createdAt"] as? Long)?.coerceAtLeast(0L) ?: 0L)
+    }
+
+    private fun parseMedication(raw: Any?, path: String, exportedAt: Long, version: Long): Medication {
         val o = obj(raw, path)
         val name = str(o["name"], "$path.name", required = true)!!.trim()
         if (name.isEmpty() || name.length > Limits.NAME_MAX) throw BackupException(BackupException.Reason.INVALID_FIELD, "$path.name")
@@ -172,6 +202,7 @@ object BackupCodec {
             snoozeUntil = null,
             createdAt = ts(o["createdAt"], "$path.createdAt", required = true)!!,
             updatedAt = ts(o["updatedAt"], "$path.updatedAt", required = true)!!,
+            profileId = if (version == 1L) DEFAULT_PROFILE_ID else id(o["profileId"], "$path.profileId"),
         ).also { if (it.createdAt > exportedAt + FUTURE_SLACK_MS) throw BackupException(BackupException.Reason.INVALID_FIELD, "$path.createdAt") }
     }
 

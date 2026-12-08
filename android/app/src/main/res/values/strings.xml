@@ -7,6 +7,7 @@
     <string name="channel_silent_name">Medication reminders (silent)</string>
     <string name="channel_reminder_desc">Reminders when a dose is due</string>
 
+    <string name="profile_me">Me</string>
     <string name="notif_text_due">Due at %1$s</string>
     <string name="notif_text_overdue">Overdue since %1$s</string>
     <string name="notif_public_title">Medication reminder</string>

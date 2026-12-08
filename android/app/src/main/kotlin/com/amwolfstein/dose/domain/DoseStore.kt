@@ -10,6 +10,14 @@ interface DoseStore {
     /** Runs [block] atomically. Throws roll back all writes made inside it. */
     fun <T> inTransaction(block: () -> T): T
 
+    fun listProfiles(): List<Profile>
+    fun getProfile(id: Long): Profile?
+    /** Inserts and returns the id. A non-positive [Profile.id] lets the store assign one. */
+    fun insertProfile(profile: Profile): Long
+    fun updateProfile(profile: Profile)
+    /** Deletes the profile together with its medications and their dose records. */
+    fun deleteProfile(id: Long)
+
     fun listMedications(): List<Medication>
     fun getMedication(id: Long): Medication?
     /** Inserts and returns the id. A non-positive [Medication.id] lets the store assign one. */
@@ -35,6 +43,11 @@ interface DoseStore {
     fun putSetting(key: String, value: String)
     fun allSettings(): Map<String, String>
 
-    /** Atomically replaces all medications, doses and settings, preserving the given ids. */
-    fun replaceAll(meds: List<Medication>, doses: List<DoseRecord>, settings: Map<String, String>)
+    /** Atomically replaces all profiles, medications, doses and settings, preserving the given ids. */
+    fun replaceAll(
+        profiles: List<Profile>,
+        meds: List<Medication>,
+        doses: List<DoseRecord>,
+        settings: Map<String, String>,
+    )
 }

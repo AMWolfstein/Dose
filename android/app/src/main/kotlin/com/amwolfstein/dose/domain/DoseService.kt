@@ -6,6 +6,7 @@ import java.time.ZoneId
 enum class ErrorCode {
     NOT_FOUND,
     INVALID_NAME,
+    INVALID_PROFILE,
     INVALID_DOSAGE,
     INVALID_INTERVAL,
     INVALID_DURATION,
@@ -44,6 +45,7 @@ data class MedicationFields(
     val intervalMinutes: Int,
     val durationDays: Int?,
     val reminderOn: Boolean,
+    val profileId: Long = DEFAULT_PROFILE_ID,
 ) {
     /** Trimmed name, and a blank dosage stored as null. */
     fun normalized(): MedicationFields = copy(
@@ -107,7 +109,7 @@ class DoseService(
                 completed = Schedule.isCompleted(med, now),
             )
         }
-        return Snapshot(now, views, doses, settings())
+        return Snapshot(now, views, doses, settings(), store.listProfiles())
     }
 
     fun previewSchedule(fields: MedicationFields, firstDose: FirstDose?): SchedulePreview {
@@ -143,6 +145,7 @@ class DoseService(
         }
         val plan = (firstDose as? FirstDose.Planned)?.at
         return store.inTransaction {
+            if (store.getProfile(fields.profileId) == null) throw DoseException(ErrorCode.NOT_FOUND)
             val id = store.insertMedication(
                 Medication(
                     id = 0,
@@ -161,6 +164,7 @@ class DoseService(
                     snoozeUntil = null,
                     createdAt = now,
                     updatedAt = now,
+                    profileId = fields.profileId,
                 ),
             )
             if (firstDose is FirstDose.Taken) {
@@ -184,6 +188,7 @@ class DoseService(
         }
         store.inTransaction {
             val med = store.getMedication(id) ?: throw DoseException(ErrorCode.NOT_FOUND)
+            if (store.getProfile(fields.profileId) == null) throw DoseException(ErrorCode.NOT_FOUND)
             val endAt = fields.durationDays?.let { Schedule.treatmentEnd(med.treatmentStartAt, it, zone()) }
             store.updateMedication(
                 med.copy(
@@ -196,9 +201,49 @@ class DoseService(
                     planDueAt = newPlanAt ?: med.planDueAt,
                     planSetAt = if (newPlanAt != null) now else med.planSetAt,
                     updatedAt = now,
+                    profileId = fields.profileId,
                 ),
             )
         }
+    }
+
+    // --- profiles ----------------------------------------------------------------
+
+    fun listProfiles(): List<Profile> = store.listProfiles()
+
+    fun createProfile(name: String, color: Int): Long {
+        val clean = validProfile(name, color)
+        return store.inTransaction {
+            if (store.listProfiles().size >= Limits.MAX_PROFILES) throw DoseException(ErrorCode.INVALID_STATE)
+            store.insertProfile(Profile(0, clean, color, clock.nowMs()))
+        }
+    }
+
+    fun updateProfile(id: Long, name: String, color: Int) {
+        val clean = validProfile(name, color)
+        store.inTransaction {
+            val profile = store.getProfile(id) ?: throw DoseException(ErrorCode.NOT_FOUND)
+            store.updateProfile(profile.copy(name = clean, color = color))
+        }
+    }
+
+    /**
+     * Deletes a profile with all its medications and dose history. The last profile cannot be
+     * deleted. Returns the ids of the removed medications so the caller can cancel their alerts.
+     */
+    fun deleteProfile(id: Long): List<Long> = store.inTransaction {
+        store.getProfile(id) ?: throw DoseException(ErrorCode.NOT_FOUND)
+        if (store.listProfiles().size <= 1) throw DoseException(ErrorCode.INVALID_STATE)
+        val removed = store.listMedications().filter { it.profileId == id }.map { it.id }
+        store.deleteProfile(id)
+        removed
+    }
+
+    private fun validProfile(name: String, color: Int): String {
+        val clean = name.trim()
+        if (clean.isEmpty() || clean.length > Limits.PROFILE_NAME_MAX) throw DoseException(ErrorCode.INVALID_PROFILE)
+        if (color !in 0 until Limits.PROFILE_COLORS) throw DoseException(ErrorCode.INVALID_PROFILE)
+        return clean
     }
 
     fun pause(id: Long) {
@@ -376,6 +421,7 @@ class DoseService(
 
     /** Serializes all medications, dose history and settings to the backup format. */
     fun exportBackup(): String = BackupCodec.encode(
+        profiles = store.listProfiles(),
         medications = store.listMedications(),
         doses = store.listDoses(),
         settings = store.allSettings(),
@@ -389,7 +435,7 @@ class DoseService(
     fun restore(backup: BackupCodec.ParsedBackup) {
         val now = clock.nowMs()
         store.inTransaction {
-            store.replaceAll(backup.medications, backup.doses, backup.settings)
+            store.replaceAll(backup.profiles, backup.medications, backup.doses, backup.settings)
             for (med in store.listMedications()) resyncAlertState(med.id, now)
         }
     }

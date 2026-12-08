@@ -9,6 +9,8 @@ import com.amwolfstein.dose.domain.DoseRecord
 import com.amwolfstein.dose.domain.DoseSource
 import com.amwolfstein.dose.domain.DoseStore
 import com.amwolfstein.dose.domain.MedStatus
+import com.amwolfstein.dose.domain.DEFAULT_PROFILE_ID
+import com.amwolfstein.dose.domain.Profile
 import com.amwolfstein.dose.domain.Medication
 import com.amwolfstein.dose.domain.ReminderMode
 
@@ -23,7 +25,7 @@ class SqliteDoseStore private constructor(private val db: SQLiteDatabase) : Dose
 
     companion object {
         private const val DB_NAME = "dose.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
 
         fun open(context: Context): SqliteDoseStore {
             val helper = Helper(context.applicationContext)
@@ -37,6 +39,7 @@ class SqliteDoseStore private constructor(private val db: SQLiteDatabase) : Dose
             }
 
             override fun onCreate(db: SQLiteDatabase) {
+                createProfiles(db)
                 db.execSQL(
                     """
                     CREATE TABLE medications (
@@ -55,7 +58,8 @@ class SqliteDoseStore private constructor(private val db: SQLiteDatabase) : Dose
                         notified_due_at INTEGER,
                         snooze_until INTEGER,
                         created_at INTEGER NOT NULL,
-                        updated_at INTEGER NOT NULL
+                        updated_at INTEGER NOT NULL,
+                        profile_id INTEGER NOT NULL DEFAULT 1
                     )
                     """.trimIndent(),
                 )
@@ -77,7 +81,28 @@ class SqliteDoseStore private constructor(private val db: SQLiteDatabase) : Dose
             }
 
             override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-                // Version 1 is the first schema. Future migrations are added here, in order.
+                if (oldVersion < 2) {
+                    // Profiles. Existing medications belong to the default profile. SQLite cannot add a
+                    // REFERENCES column with a non-null default, so profile deletion is done in code.
+                    createProfiles(db)
+                    db.execSQL("ALTER TABLE medications ADD COLUMN profile_id INTEGER NOT NULL DEFAULT 1")
+                }
+            }
+
+            private fun createProfiles(db: SQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE profiles (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        name TEXT NOT NULL,
+                        color INTEGER NOT NULL,
+                        created_at INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "INSERT INTO profiles (id, name, color, created_at) VALUES ($DEFAULT_PROFILE_ID, '', 0, ${System.currentTimeMillis()})",
+                )
             }
         }
     }
@@ -91,6 +116,37 @@ class SqliteDoseStore private constructor(private val db: SQLiteDatabase) : Dose
         } finally {
             db.endTransaction()
         }
+    }
+
+    override fun listProfiles(): List<Profile> =
+        query("SELECT * FROM profiles ORDER BY id") { readProfile(it) }
+
+    override fun getProfile(id: Long): Profile? =
+        query("SELECT * FROM profiles WHERE id = ?", arrayOf(id.toString())) { readProfile(it) }.firstOrNull()
+
+    override fun insertProfile(profile: Profile): Long {
+        val values = ContentValues().apply {
+            if (profile.id > 0) put("id", profile.id)
+            put("name", profile.name)
+            put("color", profile.color)
+            put("created_at", profile.createdAt)
+        }
+        return db.insertOrThrow("profiles", null, values)
+    }
+
+    override fun updateProfile(profile: Profile) {
+        val values = ContentValues().apply {
+            put("name", profile.name)
+            put("color", profile.color)
+        }
+        val rows = db.update("profiles", values, "id = ?", arrayOf(profile.id.toString()))
+        check(rows == 1) { "Profile ${profile.id} not found" }
+    }
+
+    override fun deleteProfile(id: Long) {
+        // Doses cascade from medications through their foreign key.
+        db.delete("medications", "profile_id = ?", arrayOf(id.toString()))
+        db.delete("profiles", "id = ?", arrayOf(id.toString()))
     }
 
     override fun listMedications(): List<Medication> =
@@ -117,6 +173,7 @@ class SqliteDoseStore private constructor(private val db: SQLiteDatabase) : Dose
             put("snooze_until", med.snoozeUntil)
             put("created_at", med.createdAt)
             put("updated_at", med.updatedAt)
+            put("profile_id", med.profileId)
         }
         return db.insertOrThrow("medications", null, values)
     }
@@ -137,6 +194,7 @@ class SqliteDoseStore private constructor(private val db: SQLiteDatabase) : Dose
             put("notified_due_at", med.notifiedDueAt)
             put("snooze_until", med.snoozeUntil)
             put("updated_at", med.updatedAt)
+            put("profile_id", med.profileId)
         }
         val rows = db.update("medications", values, "id = ?", arrayOf(med.id.toString()))
         check(rows == 1) { "Medication ${med.id} not found" }
@@ -216,10 +274,17 @@ class SqliteDoseStore private constructor(private val db: SQLiteDatabase) : Dose
         return out
     }
 
-    override fun replaceAll(meds: List<Medication>, doses: List<DoseRecord>, settings: Map<String, String>) {
+    override fun replaceAll(
+        profiles: List<Profile>,
+        meds: List<Medication>,
+        doses: List<DoseRecord>,
+        settings: Map<String, String>,
+    ) {
         db.delete("doses", null, null)
         db.delete("medications", null, null)
+        db.delete("profiles", null, null)
         db.delete("settings", null, null)
+        profiles.forEach { insertProfile(it) }
         meds.forEach { insertMedication(it) }
         doses.forEach { insertDose(it) }
         settings.forEach { (k, v) -> putSetting(k, v) }
@@ -250,6 +315,14 @@ class SqliteDoseStore private constructor(private val db: SQLiteDatabase) : Dose
         snoozeUntil = c.nullableLong("snooze_until"),
         createdAt = c.getLong(c.getColumnIndexOrThrow("created_at")),
         updatedAt = c.getLong(c.getColumnIndexOrThrow("updated_at")),
+        profileId = c.getLong(c.getColumnIndexOrThrow("profile_id")),
+    )
+
+    private fun readProfile(c: Cursor): Profile = Profile(
+        id = c.getLong(c.getColumnIndexOrThrow("id")),
+        name = c.getString(c.getColumnIndexOrThrow("name")),
+        color = c.getInt(c.getColumnIndexOrThrow("color")),
+        createdAt = c.getLong(c.getColumnIndexOrThrow("created_at")),
     )
 
     private fun readDose(c: Cursor): DoseRecord = DoseRecord(
