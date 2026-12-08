@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlarmManager
 import android.content.Intent
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -26,6 +27,8 @@ import com.amwolfstein.dose.domain.MedicationView
 import com.amwolfstein.dose.domain.ResumePlan
 import com.amwolfstein.dose.domain.Settings as AppSettings
 import com.amwolfstein.dose.domain.Snapshot
+import com.amwolfstein.dose.domain.Tone
+import com.amwolfstein.dose.domain.usedTones
 import com.amwolfstein.dose.runtime.DoseRuntime
 import com.amwolfstein.dose.runtime.Notifier
 import io.flutter.plugin.common.MethodCall
@@ -50,13 +53,14 @@ class NativeBridge(private val activity: Activity) : MethodChannel.MethodCallHan
     private var pendingImport: BackupCodec.ParsedBackup? = null
     private var pendingImportPick: MethodChannel.Result? = null
     private var pendingPermission: MethodChannel.Result? = null
+    private var pendingTone: MethodChannel.Result? = null
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "snapshot" -> run(result) { rt ->
                 val snapshot = rt.service.snapshot()
                 // Channels are created on first use (and recreated only if missing).
-                rt.notifier.ensureChannels(snapshot.settings.language)
+                rt.notifier.ensureChannels(snapshot.settings.language, usedTones(snapshot))
                 snapshotMap(snapshot)
             }
             "reconcile" -> run(result) { rt -> rt.reconcile(); null }
@@ -153,10 +157,10 @@ class NativeBridge(private val activity: Activity) : MethodChannel.MethodCallHan
                 null
             }
             "createProfile" -> run(result) { rt ->
-                rt.service.createProfile(str(call, "name"), long(call, "color").toInt())
+                rt.service.createProfile(str(call, "name"), long(call, "color").toInt(), optStr(call, "tone"))
             }
             "updateProfile" -> run(result) { rt ->
-                rt.service.updateProfile(long(call, "id"), str(call, "name"), long(call, "color").toInt())
+                rt.service.updateProfile(long(call, "id"), str(call, "name"), long(call, "color").toInt(), optStr(call, "tone"))
                 rt.reconcile()
                 null
             }
@@ -165,6 +169,7 @@ class NativeBridge(private val activity: Activity) : MethodChannel.MethodCallHan
                 rt.reconcile()
                 null
             }
+            "pickTone" -> startTonePicker(call.argument<String>("current"), result)
             "requestNotificationPermission" -> requestNotificationPermission(result)
             "openExactAlarmSettings" -> {
                 openSettings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
@@ -246,8 +251,68 @@ class NativeBridge(private val activity: Activity) : MethodChannel.MethodCallHan
     }
 
     /** Called from MainActivity.onActivityResult. Returns true when the request was ours. */
+    /** Display name of a custom tone (null for "default"/"silent" or if it can no longer be read). */
+    private fun toneTitle(tone: String?): String? {
+        if (tone == null || tone == Tone.DEFAULT || tone == Tone.SILENT) return null
+        return try {
+            RingtoneManager.getRingtone(appContext, Uri.parse(tone))?.getTitle(appContext)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Opens the system alarm-tone picker (with preview). Replies {value, title}, or null if cancelled. */
+    private fun startTonePicker(current: String?, result: MethodChannel.Result) {
+        if (pendingTone != null) {
+            result.error("BUSY", null, null)
+            return
+        }
+        val default = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        val existing: Uri? = when (current) {
+            null, Tone.DEFAULT -> default
+            Tone.SILENT -> null
+            else -> Uri.parse(current)
+        }
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, default)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existing)
+        pendingTone = result
+        try {
+            @Suppress("DEPRECATION")
+            activity.startActivityForResult(intent, REQUEST_TONE)
+        } catch (e: Exception) {
+            pendingTone = null
+            result.error("FAILED", e.message, null)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun onToneResult(resultCode: Int, data: Intent?) {
+        val reply = pendingTone ?: return
+        pendingTone = null
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            reply.success(null)
+            return
+        }
+        val uri = data.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        val value = when {
+            uri == null -> Tone.SILENT
+            uri == RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) -> Tone.DEFAULT
+            uri.toString().startsWith("content://") && uri.toString().length <= Tone.URI_MAX -> uri.toString()
+            else -> Tone.DEFAULT
+        }
+        reply.success(mapOf("value" to value, "title" to toneTitle(value)))
+    }
+
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
         when (requestCode) {
+            REQUEST_TONE -> {
+                onToneResult(resultCode, data)
+                return true
+            }
             REQUEST_EXPORT -> {
                 val reply = pendingExportResult ?: return true
                 val json = pendingExport
@@ -386,7 +451,9 @@ class NativeBridge(private val activity: Activity) : MethodChannel.MethodCallHan
         "medications" to snapshot.medications.map { medicationMap(it) },
         "doses" to snapshot.doses.map { doseMap(it) },
         "settings" to settingsMap(snapshot.settings),
-        "profiles" to snapshot.profiles.map { mapOf("id" to it.id, "name" to it.name, "color" to it.color) },
+        "profiles" to snapshot.profiles.map {
+            mapOf("id" to it.id, "name" to it.name, "color" to it.color, "tone" to it.tone, "toneTitle" to toneTitle(it.tone))
+        },
         "permissions" to permissionsMap(),
     )
 
@@ -427,6 +494,8 @@ class NativeBridge(private val activity: Activity) : MethodChannel.MethodCallHan
         "reminderSound" to s.reminderSound,
         "reminderVibration" to s.reminderVibration,
         "snoozeMinutes" to s.snoozeMinutes,
+        "alarmTone" to s.alarmTone,
+        "alarmToneTitle" to toneTitle(s.alarmTone),
     )
 
     private fun logResultMap(r: LogResult): Map<String, Any?> = when (r) {
@@ -471,6 +540,7 @@ class NativeBridge(private val activity: Activity) : MethodChannel.MethodCallHan
         const val REQUEST_EXPORT = 7101
         const val REQUEST_IMPORT = 7102
         const val REQUEST_NOTIFICATIONS = 7103
+        const val REQUEST_TONE = 7104
         const val MAX_BACKUP_BYTES = 25 * 1024 * 1024
     }
 }

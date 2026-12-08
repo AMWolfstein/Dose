@@ -8,7 +8,7 @@ package com.amwolfstein.dose.domain
  * {
  *   "format": "dose-backup", "schemaVersion": 1, "exportedAt": <epoch ms>,
  *   "settings": { "language": "en", "theme": "system", ... },
- *   "profiles": [ { "id", "name", "color", "createdAt" } ],
+ *   "profiles": [ { "id", "name", "color", "createdAt", "tone" (optional) } ],
  *   "medications": [ { "id", "name", "dosage", "intervalMinutes", "planDueAt", "planSetAt",
  *                      "treatmentStartAt", "durationDays", "endAt", "mode", "status",
  *                      "pausedAt", "notifiedDueAt", "snoozeUntil", "createdAt", "updatedAt", "profileId" } ],
@@ -54,7 +54,7 @@ object BackupCodec {
             "exportedAt" to exportedAt,
             "settings" to LinkedHashMap(settings),
             "profiles" to profiles.map { p ->
-                linkedMapOf<String, Any?>("id" to p.id, "name" to p.name, "color" to p.color.toLong(), "createdAt" to p.createdAt)
+                linkedMapOf<String, Any?>("id" to p.id, "name" to p.name, "color" to p.color.toLong(), "createdAt" to p.createdAt, "tone" to p.tone)
             },
             "medications" to medications.map { m ->
                 linkedMapOf<String, Any?>(
@@ -157,6 +157,7 @@ object BackupCodec {
         Settings.KEY_THEME -> value in Settings.THEMES
         Settings.KEY_SOUND, Settings.KEY_VIBRATION -> value == "true" || value == "false"
         Settings.KEY_SNOOZE -> value.toIntOrNull()?.let { it in Settings.SNOOZE_MIN..Settings.SNOOZE_MAX } == true
+        Settings.KEY_TONE -> Tone.isValid(value)
         else -> false
     }
 
@@ -168,7 +169,9 @@ object BackupCodec {
         if (name.length > Limits.PROFILE_NAME_MAX) throw BackupException(BackupException.Reason.INVALID_FIELD, "$path.name")
         val color = int(o["color"], "$path.color", 0, Limits.PROFILE_COLORS - 1)
             ?: throw BackupException(BackupException.Reason.MISSING_FIELD, "$path.color")
-        return Profile(id(o["id"], "$path.id"), name, color, (o["createdAt"] as? Long)?.coerceAtLeast(0L) ?: 0L)
+        val tone = str(o["tone"], "$path.tone", required = false)
+        if (tone != null && !Tone.isValid(tone)) throw BackupException(BackupException.Reason.INVALID_FIELD, "$path.tone")
+        return Profile(id(o["id"], "$path.id"), name, color, (o["createdAt"] as? Long)?.coerceAtLeast(0L) ?: 0L, tone)
     }
 
     private fun parseMedication(raw: Any?, path: String, exportedAt: Long, version: Long): Medication {

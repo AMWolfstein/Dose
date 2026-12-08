@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.amwolfstein.dose.R
 import com.amwolfstein.dose.domain.ownerLabel
+import com.amwolfstein.dose.domain.usedTones
 import com.amwolfstein.dose.runtime.DoseRuntime.runAsync
 import com.amwolfstein.dose.runtime.Notifier
 
@@ -34,10 +35,11 @@ class ReminderReceiver : BroadcastReceiver() {
             if (!rt.notifier.canNotify()) return@runAsync
 
             val due = rt.service.markDelivered(medicationId) ?: return@runAsync
-            rt.notifier.ensureChannels(snapshot.settings.language)
+            rt.notifier.ensureChannels(snapshot.settings.language, usedTones(snapshot))
             val me = Notifier.localized(context, snapshot.settings.language).getString(R.string.profile_me)
             val owner = ownerLabel(snapshot.profiles, view.medication.profileId, me)
-            rt.notifier.postReminder(view.medication, due, now, snapshot.settings, owner)
+            val tone = snapshot.profiles.firstOrNull { it.id == view.medication.profileId }?.tone ?: snapshot.settings.alarmTone
+            rt.notifier.postReminder(view.medication, due, now, snapshot.settings, owner, tone)
             com.amwolfstein.dose.widget.DoseWidgets.updateAll(context)
         }
     }

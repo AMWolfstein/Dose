@@ -25,7 +25,7 @@ class SqliteDoseStore private constructor(private val db: SQLiteDatabase) : Dose
 
     companion object {
         private const val DB_NAME = "dose.db"
-        private const val DB_VERSION = 2
+        private const val DB_VERSION = 3
 
         fun open(context: Context): SqliteDoseStore {
             val helper = Helper(context.applicationContext)
@@ -81,6 +81,10 @@ class SqliteDoseStore private constructor(private val db: SQLiteDatabase) : Dose
             }
 
             override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+                if (oldVersion >= 2 && oldVersion < 3) {
+                    // Per-profile alarm tone (null = use the app-wide tone).
+                    db.execSQL("ALTER TABLE profiles ADD COLUMN tone TEXT")
+                }
                 if (oldVersion < 2) {
                     // Profiles. Existing medications belong to the default profile. SQLite cannot add a
                     // REFERENCES column with a non-null default, so profile deletion is done in code.
@@ -96,7 +100,8 @@ class SqliteDoseStore private constructor(private val db: SQLiteDatabase) : Dose
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         name TEXT NOT NULL,
                         color INTEGER NOT NULL,
-                        created_at INTEGER NOT NULL
+                        created_at INTEGER NOT NULL,
+                        tone TEXT
                     )
                     """.trimIndent(),
                 )
@@ -130,6 +135,7 @@ class SqliteDoseStore private constructor(private val db: SQLiteDatabase) : Dose
             put("name", profile.name)
             put("color", profile.color)
             put("created_at", profile.createdAt)
+            put("tone", profile.tone)
         }
         return db.insertOrThrow("profiles", null, values)
     }
@@ -138,6 +144,7 @@ class SqliteDoseStore private constructor(private val db: SQLiteDatabase) : Dose
         val values = ContentValues().apply {
             put("name", profile.name)
             put("color", profile.color)
+            put("tone", profile.tone)
         }
         val rows = db.update("profiles", values, "id = ?", arrayOf(profile.id.toString()))
         check(rows == 1) { "Profile ${profile.id} not found" }
@@ -323,6 +330,7 @@ class SqliteDoseStore private constructor(private val db: SQLiteDatabase) : Dose
         name = c.getString(c.getColumnIndexOrThrow("name")),
         color = c.getInt(c.getColumnIndexOrThrow("color")),
         createdAt = c.getLong(c.getColumnIndexOrThrow("created_at")),
+        tone = c.nullableString("tone"),
     )
 
     private fun readDose(c: Cursor): DoseRecord = DoseRecord(

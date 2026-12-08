@@ -53,7 +53,19 @@ data class Profile(
     /** Index into the UI's colour palette. */
     val color: Int,
     val createdAt: Long,
+    /** Alarm tone for this person's reminders: a content:// URI, "silent", or null to use the app-wide tone. */
+    val tone: String? = null,
 )
+
+/** Alarm tone values: "default" (the system alarm sound), "silent", or a content:// URI. */
+object Tone {
+    const val DEFAULT = "default"
+    const val SILENT = "silent"
+    const val URI_MAX = 500
+
+    fun isValid(value: String): Boolean =
+        value == DEFAULT || value == SILENT || (value.startsWith("content://") && value.length <= URI_MAX)
+}
 
 /**
  * Whose medication this is, for notifications and widgets. Null when there is only one profile
@@ -64,6 +76,12 @@ fun ownerLabel(profiles: List<Profile>, profileId: Long, me: String): String? {
     val p = profiles.firstOrNull { it.id == profileId } ?: return null
     return p.name.ifEmpty { me }
 }
+
+/** Custom (content://) tones currently selected anywhere, so unused tone channels can be removed. */
+fun usedTones(snapshot: Snapshot): Set<String> =
+    (snapshot.profiles.mapNotNull { it.tone } + snapshot.settings.alarmTone)
+        .filter { it != Tone.DEFAULT && it != Tone.SILENT }
+        .toSet()
 
 data class DoseRecord(
     val id: Long,
@@ -82,6 +100,7 @@ data class Settings(
     val reminderSound: Boolean = true,
     val reminderVibration: Boolean = true,
     val snoozeMinutes: Int = 10,
+    val alarmTone: String = Tone.DEFAULT,
 ) {
     fun toMap(): Map<String, String> = mapOf(
         KEY_LANGUAGE to language,
@@ -89,6 +108,7 @@ data class Settings(
         KEY_SOUND to reminderSound.toString(),
         KEY_VIBRATION to reminderVibration.toString(),
         KEY_SNOOZE to snoozeMinutes.toString(),
+        KEY_TONE to alarmTone,
     )
 
     companion object {
@@ -97,6 +117,7 @@ data class Settings(
         const val KEY_SOUND = "reminder_sound"
         const val KEY_VIBRATION = "reminder_vibration"
         const val KEY_SNOOZE = "snooze_minutes"
+        const val KEY_TONE = "alarm_tone"
 
         val LANGUAGES = setOf("system", "en", "ar")
         val THEMES = setOf("system", "light", "dark")
@@ -112,6 +133,7 @@ data class Settings(
                 reminderVibration = map[KEY_VIBRATION]?.toBooleanStrictOrNull() ?: d.reminderVibration,
                 snoozeMinutes = map[KEY_SNOOZE]?.toIntOrNull()?.takeIf { it in SNOOZE_MIN..SNOOZE_MAX }
                     ?: d.snoozeMinutes,
+                alarmTone = map[KEY_TONE]?.takeIf { Tone.isValid(it) } ?: d.alarmTone,
             )
         }
     }

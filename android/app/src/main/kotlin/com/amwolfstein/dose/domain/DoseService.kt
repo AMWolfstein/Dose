@@ -211,19 +211,19 @@ class DoseService(
 
     fun listProfiles(): List<Profile> = store.listProfiles()
 
-    fun createProfile(name: String, color: Int): Long {
-        val clean = validProfile(name, color)
+    fun createProfile(name: String, color: Int, tone: String? = null): Long {
+        val clean = validProfile(name, color, tone)
         return store.inTransaction {
             if (store.listProfiles().size >= Limits.MAX_PROFILES) throw DoseException(ErrorCode.INVALID_STATE)
-            store.insertProfile(Profile(0, clean, color, clock.nowMs()))
+            store.insertProfile(Profile(0, clean, color, clock.nowMs(), tone))
         }
     }
 
-    fun updateProfile(id: Long, name: String, color: Int) {
-        val clean = validProfile(name, color)
+    fun updateProfile(id: Long, name: String, color: Int, tone: String? = null) {
+        val clean = validProfile(name, color, tone)
         store.inTransaction {
             val profile = store.getProfile(id) ?: throw DoseException(ErrorCode.NOT_FOUND)
-            store.updateProfile(profile.copy(name = clean, color = color))
+            store.updateProfile(profile.copy(name = clean, color = color, tone = tone))
         }
     }
 
@@ -239,7 +239,8 @@ class DoseService(
         removed
     }
 
-    private fun validProfile(name: String, color: Int): String {
+    private fun validProfile(name: String, color: Int, tone: String?): String {
+        if (tone != null && !Tone.isValid(tone)) throw DoseException(ErrorCode.INVALID_PROFILE)
         val clean = name.trim()
         if (clean.isEmpty() || clean.length > Limits.PROFILE_NAME_MAX) throw DoseException(ErrorCode.INVALID_PROFILE)
         if (color !in 0 until Limits.PROFILE_COLORS) throw DoseException(ErrorCode.INVALID_PROFILE)
@@ -449,6 +450,7 @@ class DoseService(
             Settings.KEY_THEME -> value in Settings.THEMES
             Settings.KEY_SOUND, Settings.KEY_VIBRATION -> value == "true" || value == "false"
             Settings.KEY_SNOOZE -> value.toIntOrNull()?.let { it in Settings.SNOOZE_MIN..Settings.SNOOZE_MAX } == true
+            Settings.KEY_TONE -> Tone.isValid(value)
             else -> false
         }
         if (!allowed) throw DoseException(ErrorCode.INVALID_SETTING)

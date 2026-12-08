@@ -358,4 +358,45 @@ class DoseServiceTest {
         assertEquals("Me", ownerLabel(two, DEFAULT_PROFILE_ID, "Me"))
         assertEquals("Sara", ownerLabel(two, sara, "Me"))
     }
+
+    @Test
+    fun profileTonesAreValidatedStoredAndFallBackToTheAppTone() {
+        val sara = service.createProfile("Sara", 2, "content://media/internal/audio/media/42")
+        assertEquals("content://media/internal/audio/media/42", service.listProfiles().last().tone)
+        service.updateProfile(sara, "Sara", 2, null)
+        assertNull(service.listProfiles().last().tone)
+        for (bad in listOf("file:///x.mp3", "http://x/y", "")) {
+            assertEquals(
+                ErrorCode.INVALID_PROFILE,
+                assertThrows(DoseException::class.java) { service.createProfile("Bad", 0, bad) }.code,
+            )
+        }
+        service.createProfile("Silent", 1, Tone.SILENT)
+        assertEquals(Tone.DEFAULT, service.settings().alarmTone)
+        assertEquals(Tone.SILENT, service.updateSetting(Settings.KEY_TONE, Tone.SILENT).alarmTone)
+        assertEquals(
+            ErrorCode.INVALID_SETTING,
+            assertThrows(DoseException::class.java) { service.updateSetting(Settings.KEY_TONE, "file:///x") }.code,
+        )
+    }
+
+    @Test
+    fun onlyCustomTonesCountAsInUse() {
+        service.createProfile("A", 1, "content://t/1")
+        service.createProfile("B", 2, Tone.SILENT)
+        service.updateSetting(Settings.KEY_TONE, "content://t/2")
+        assertEquals(setOf("content://t/1", "content://t/2"), usedTones(service.snapshot()))
+    }
+
+    @Test
+    fun tonesSurviveBackupAndRestore() {
+        val sara = service.createProfile("Sara", 2, "content://t/9")
+        service.updateSetting(Settings.KEY_TONE, "content://t/7")
+        val json = service.exportBackup()
+        service.updateProfile(sara, "Sara", 2, null)
+        service.updateSetting(Settings.KEY_TONE, Tone.DEFAULT)
+        service.restore(BackupCodec.parse(json))
+        assertEquals("content://t/9", service.listProfiles().first { it.id == sara }.tone)
+        assertEquals("content://t/7", service.settings().alarmTone)
+    }
 }

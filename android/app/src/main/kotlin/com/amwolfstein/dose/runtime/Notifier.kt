@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.Build
 import android.media.AudioAttributes
 import android.media.RingtoneManager
@@ -18,6 +19,7 @@ import com.amwolfstein.dose.MainActivity
 import com.amwolfstein.dose.R
 import com.amwolfstein.dose.domain.Medication
 import com.amwolfstein.dose.domain.Settings
+import com.amwolfstein.dose.domain.Tone
 import com.amwolfstein.dose.reminders.DoseActionReceiver
 import java.text.DateFormat
 import java.util.Date
@@ -39,7 +41,17 @@ class Notifier(private val context: Context) {
 
     private val manager: NotificationManager = context.getSystemService(NotificationManager::class.java)
 
-    fun ensureChannels(language: String) {
+    /**
+     * Creates the standard channels. When [usedTones] is given, custom-tone channels for tones no
+     * longer in use are deleted (a channel's sound cannot be changed, so each tone has its own).
+     */
+    fun ensureChannels(language: String, usedTones: Set<String>? = null) {
+        if (usedTones != null) {
+            val keep = usedTones.map { toneChannelId(it) }.toSet()
+            manager.notificationChannels
+                .filter { it.id.startsWith(TONE_PREFIX) && it.id !in keep }
+                .forEach { manager.deleteNotificationChannel(it.id) }
+        }
         val ctx = localized(context, language)
         val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         val alarmAttrs = AudioAttributes.Builder()
@@ -76,6 +88,27 @@ class Notifier(private val context: Context) {
         )
     }
 
+    /** Channel for a custom alarm tone, created on first use. Falls back to the default sound channel. */
+    private fun toneChannel(tone: String, language: String): String {
+        val id = toneChannelId(tone)
+        if (manager.getNotificationChannel(id) != null) return id
+        val ctx = localized(context, language)
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        manager.createNotificationChannel(
+            NotificationChannel(id, ctx.getString(R.string.channel_tone_name), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = ctx.getString(R.string.channel_reminder_desc)
+                setSound(Uri.parse(tone), attrs)
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 500, 300, 500)
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+            },
+        )
+        return id
+    }
+
     /** True when the app may post notifications right now (runtime permission and system toggle). */
     fun canNotify(): Boolean {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
@@ -88,11 +121,19 @@ class Notifier(private val context: Context) {
      * Posts the reminder for [med] whose due instance is [dueAt]. Replaces any previous
      * notification for the same medication, so there is never more than one.
      */
-    fun postReminder(med: Medication, dueAt: Long, now: Long, settings: Settings, owner: String? = null) {
+    fun postReminder(
+        med: Medication,
+        dueAt: Long,
+        now: Long,
+        settings: Settings,
+        owner: String? = null,
+        tone: String = Tone.DEFAULT,
+    ) {
         if (!canNotify()) return
         val ctx = localized(context, settings.language)
         val channel = when {
-            settings.reminderSound -> CHANNEL_SOUND
+            settings.reminderSound && tone == Tone.DEFAULT -> CHANNEL_SOUND
+            settings.reminderSound && tone != Tone.SILENT -> toneChannel(tone, settings.language)
             settings.reminderVibration -> CHANNEL_VIBRATE
             else -> CHANNEL_SILENT
         }
@@ -155,7 +196,7 @@ class Notifier(private val context: Context) {
                 ).build(),
             )
         val notification = builder.build()
-        if (channel == CHANNEL_SOUND) {
+        if (channel == CHANNEL_SOUND || channel.startsWith(TONE_PREFIX)) {
             // Alarm mode: keep repeating the sound until the notification is acted on, dismissed
             // or times out, so a single missed chime does not lose the reminder.
             notification.flags = notification.flags or Notification.FLAG_INSISTENT
@@ -177,6 +218,10 @@ class Notifier(private val context: Context) {
         const val CHANNEL_SOUND = "dose_reminder_sound_v1"
         const val CHANNEL_VIBRATE = "dose_reminder_vibrate_v1"
         const val CHANNEL_SILENT = "dose_reminder_silent_v1"
+        const val TONE_PREFIX = "dose_tone_v1_"
+
+        /** Stable id per tone value (String.hashCode is specified, so it is the same on every run). */
+        fun toneChannelId(tone: String): String = TONE_PREFIX + Integer.toHexString(tone.hashCode())
         const val OVERDUE_GRACE_MS = 2 * 60_000L
         const val NOTIFICATION_TIMEOUT_MS = 15 * 60_000L
 
