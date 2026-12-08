@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -42,6 +43,7 @@ Future<void> logDoseFlow(
     if (!context.mounted) return;
     switch (outcome.status) {
       case LogStatus.recorded:
+        HapticFeedback.lightImpact();
         showToast(context, s.t('dose_recorded'));
       case LogStatus.duplicate:
         showToast(context, s.t('dose_duplicate'));

@@ -53,45 +53,52 @@ class SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Small grey caps in English; Arabic has no case and must keep its letters joined.
+    final latin = Localizations.localeOf(context).languageCode != 'ar';
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(8, 20, 8, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 24, 16, 8),
       child: Semantics(
         header: true,
-        child: Text(text, style: theme.textTheme.titleMedium),
+        child: Text(
+          latin ? text.toUpperCase() : text,
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            letterSpacing: latin ? 0.6 : null,
+          ),
+        ),
       ),
     );
   }
 }
 
-/// Rows that read as one rounded group: large corners at the ends, small ones in between.
+/// Inset grouped list: one rounded surface with hairline separators that stop short of the edge,
+/// as in iOS Settings. [dividerIndent] lines the separator up with the text after a leading icon.
 class TileGroup extends StatelessWidget {
-  const TileGroup({super.key, required this.children});
+  const TileGroup({super.key, required this.children, this.dividerIndent = 16});
   final List<Widget> children;
+  final double dividerIndent;
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.surfaceContainer;
-    const big = Radius.circular(24);
-    const small = Radius.circular(6);
-    final n = children.length;
-    return Column(
-      children: [
-        for (var i = 0; i < n; i++)
-          Padding(
-            padding: EdgeInsets.only(bottom: i == n - 1 ? 0 : 2),
-            child: Material(
-              color: color,
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.vertical(
-                  top: i == 0 ? big : small,
-                  bottom: i == n - 1 ? big : small,
-                ),
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surfaceContainerLow,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 0.5,
+                thickness: 0.5,
+                indent: dividerIndent,
+                color: scheme.outlineVariant,
               ),
-              child: children[i],
-            ),
-          ),
-      ],
+            children[i],
+          ],
+        ],
+      ),
     );
   }
 }
@@ -131,17 +138,31 @@ class InfoTile extends StatelessWidget {
       ),
       trailing:
           trailing ??
-          (value == null
+          (value == null && onTap == null
               ? null
-              : ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 180),
-                  child: Text(
-                    value!,
-                    textAlign: TextAlign.end,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (value != null)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 180),
+                        child: Text(
+                          value!,
+                          textAlign: TextAlign.end,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    if (onTap != null && !destructive)
+                      Icon(
+                        // Points the other way in right-to-left layouts.
+                        Directionality.of(context) == TextDirection.rtl
+                            ? Icons.chevron_left_rounded
+                            : Icons.chevron_right_rounded,
+                        color: scheme.outline,
+                      ),
+                  ],
                 )),
       onTap: onTap,
     );
@@ -206,11 +227,26 @@ class CountdownText extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                caption,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: shown ?? theme.colorScheme.onSurfaceVariant,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (overdue)
+                    Container(
+                      width: 8,
+                      height: 8,
+                      margin: const EdgeInsetsDirectional.only(end: 6),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.error,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  Text(
+                    caption,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: shown ?? theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

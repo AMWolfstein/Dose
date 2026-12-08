@@ -16,7 +16,6 @@ class MedicationsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = S.of(context);
     final theme = Theme.of(context);
-    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.5);
 
     return SnapshotGate(
       builder: (context, all) {
@@ -60,21 +59,12 @@ class MedicationsTab extends ConsumerWidget {
               gutterBox(HeroCard(med: running.first)),
               if (running.length > 1) ...[
                 gutterBox(SectionLabel(s.t('also_running'))),
-                Gutter(
-                  sliver: SliverGrid(
-                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 240,
-                      mainAxisExtent:
-                          176 +
-                          (all.hasSeveralProfiles ? 26 : 0) +
-                          (scale - 1) * 150,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                    ),
-                    delegate: SliverChildBuilderDelegate(
-                      (context, i) => MedicationTile(med: running[i + 1]),
-                      childCount: running.length - 1,
-                    ),
+                gutterBox(
+                  TileGroup(
+                    dividerIndent: 72,
+                    children: [
+                      for (final m in running.skip(1)) MedicationRow(med: m),
+                    ],
                   ),
                 ),
               ],

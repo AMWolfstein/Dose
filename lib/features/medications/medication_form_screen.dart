@@ -31,6 +31,23 @@ int? parseWholeNumber(String input) {
   return int.parse(text);
 }
 
+/// Opens the add/edit form as a bottom sheet that covers most of the screen, as iOS does for
+/// "New ..." screens. The sheet's own Navigator.pop closes it after saving.
+Future<void> showMedicationForm(BuildContext context, {Medication? editing}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: false,
+    clipBehavior: Clip.antiAlias,
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    builder: (_) => FractionallySizedBox(
+      heightFactor: 0.96,
+      child: MedicationFormScreen(editing: editing),
+    ),
+  );
+}
+
 enum IntervalUnit { minutes, hours, days }
 
 const _unitMinutes = {
@@ -332,7 +349,19 @@ class _MedicationFormScreenState extends ConsumerState<MedicationFormScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: Text(s.t(_creating ? 'add_title' : 'edit_title'))),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leadingWidth: 104,
+        leading: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: () => Navigator.of(context).maybePop(),
+            child: Text(s.t('cancel')),
+          ),
+        ),
+        centerTitle: true,
+        title: Text(s.t(_creating ? 'add_title' : 'edit_title')),
+      ),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),

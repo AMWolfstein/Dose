@@ -1,6 +1,7 @@
 import 'package:dose/core/updater.dart';
 import 'package:dose/app/app.dart';
 import 'package:dose/app/shell.dart';
+import 'package:dose/features/medications/medication_details_screen.dart';
 import 'package:dose/core/models.dart';
 import 'package:dose/core/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -94,7 +95,7 @@ void main() {
     expect(find.text('Due in'), findsWidgets);
     expect(find.text('02:05:09'), findsOneWidget);
     expect(find.text('Taken'), findsOneWidget);
-    expect(find.text('Next dose'), findsWidgets);
+    expect(find.text('NEXT DOSE'), findsWidgets);
   });
 
   testWidgets('an overdue dose is labelled and is not auto-advanced', (
@@ -141,7 +142,7 @@ void main() {
       final sooner = tester.getTopLeft(find.text('Sooner')).dy;
       final later = tester.getTopLeft(find.text('Later')).dy;
       expect(sooner, lessThan(later));
-      expect(find.text('Other medications'), findsOneWidget);
+      expect(find.text('OTHER MEDICATIONS'), findsOneWidget);
     },
   );
 
@@ -198,7 +199,7 @@ void main() {
     await tapText(tester, 'Archive', last: true);
     expect(find.text('Nothing archived'), findsOneWidget);
     await tapText(tester, 'Settings', last: true);
-    expect(find.text('Appearance'), findsOneWidget);
+    expect(find.text('APPEARANCE'), findsOneWidget);
     await tapText(tester, 'Meds', last: true);
     expect(find.text('No medications yet'), findsOneWidget);
   });
@@ -225,7 +226,7 @@ void main() {
     );
     await pumpApp(tester, backend);
     await tapText(tester, 'History', last: true);
-    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('From a notification'), findsOneWidget);
     final recent = tester.getTopLeft(find.text('From a notification')).dy;
     final older = tester.getTopLeft(find.text('In the app')).dy;
@@ -356,10 +357,14 @@ void main() {
       expect(tester.takeException(), isNull, reason: tab);
     }
     await tapText(tester, 'Meds', last: true);
+    await tester.ensureVisible(find.text('Amoxicillin').first);
+    await tester.pump();
     await tapText(tester, 'Amoxicillin');
+    expect(find.byType(MedicationDetailsScreen), findsOneWidget);
     expect(tester.takeException(), isNull, reason: 'details');
     Navigator.of(tester.element(find.byType(AppShell))).pop();
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.byType(FloatingActionButton), warnIfMissed: false);
     await tester.pump(const Duration(milliseconds: 600));
     expect(tester.takeException(), isNull, reason: 'form');
@@ -547,5 +552,32 @@ void main() {
       expect(backend.calls, contains('createProfile'));
       expect(backend.profiles.map((p) => p.name), contains('Layla'));
     });
+  });
+
+  testWidgets('swiping a medication row toward the end logs a dose', (
+    tester,
+  ) async {
+    final backend = FakeBackend(
+      medications: [
+        testMed(
+          id: 1,
+          name: 'Soon',
+          nextDueAt: nowMs + hour,
+          latestTakenAt: nowMs - 7 * hour,
+        ),
+        testMed(
+          id: 2,
+          name: 'Later',
+          nextDueAt: nowMs + 4 * hour,
+          latestTakenAt: nowMs - 4 * hour,
+        ),
+      ],
+    );
+    await pumpApp(tester, backend);
+    await tester.fling(find.text('Later'), const Offset(300, 0), 1500);
+    await tester.pumpAndSettle();
+    expect(backend.calls.where((c) => c.startsWith('log:')), hasLength(1));
+    // The row is still there; its countdown simply restarts.
+    expect(find.text('Later'), findsOneWidget);
   });
 }

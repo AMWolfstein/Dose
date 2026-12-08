@@ -75,40 +75,114 @@ class _AppShellState extends ConsumerState<AppShell> {
       floatingActionButton: _tab == 0
           ? FloatingActionButton(
               tooltip: s.t('add_medication'),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  fullscreenDialog: true,
-                  builder: (_) => const MedicationFormScreen(),
-                ),
-              ),
+              onPressed: () => showMedicationForm(context),
               child: const Icon(Icons.add_rounded, size: 28),
             )
           : null,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.medication_outlined),
-            selectedIcon: const Icon(Icons.medication_rounded),
-            label: s.t('tab_meds'),
+      bottomNavigationBar: _TabBar(
+        selected: _tab,
+        onSelected: (i) => setState(() => _tab = i),
+        items: [
+          (
+            Icons.medication_outlined,
+            Icons.medication_rounded,
+            s.t('tab_meds'),
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.history_rounded),
-            selectedIcon: const Icon(Icons.history_rounded),
-            label: s.t('tab_history'),
+          (Icons.history_rounded, Icons.history_rounded, s.t('tab_history')),
+          (
+            Icons.inventory_2_outlined,
+            Icons.inventory_2_rounded,
+            s.t('tab_archive'),
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.inventory_2_outlined),
-            selectedIcon: const Icon(Icons.inventory_2_rounded),
-            label: s.t('tab_archive'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.settings_outlined),
-            selectedIcon: const Icon(Icons.settings_rounded),
-            label: s.t('tab_settings'),
+          (
+            Icons.settings_outlined,
+            Icons.settings_rounded,
+            s.t('tab_settings'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// iOS-style tab bar: a hairline on top, an icon above a small label, and the selected tab
+/// simply tinted (outlined icon when idle, filled when selected). No indicator pill.
+class _TabBar extends StatelessWidget {
+  const _TabBar({
+    required this.selected,
+    required this.onSelected,
+    required this.items,
+  });
+
+  final int selected;
+  final ValueChanged<int> onSelected;
+  final List<(IconData, IconData, String)> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface.withValues(alpha: 0.97),
+        border: Border(
+          top: BorderSide(color: scheme.outlineVariant, width: 0.5),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        // Like iOS, tab labels grow only a little with the text size so the bar stays compact.
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  for (var i = 0; i < items.length; i++)
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        selected: i == selected,
+                        child: InkResponse(
+                          onTap: () => onSelected(i),
+                          radius: 36,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                i == selected ? items[i].$2 : items[i].$1,
+                                size: 26,
+                                color: i == selected
+                                    ? scheme.primary
+                                    : scheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                items[i].$3,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontWeight: i == selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: i == selected
+                                      ? scheme.primary
+                                      : scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

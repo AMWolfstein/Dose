@@ -32,12 +32,7 @@ class MedicationDetailsScreen extends ConsumerWidget {
             IconButton(
               tooltip: s.t('edit'),
               icon: const Icon(Icons.edit_rounded),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  fullscreenDialog: true,
-                  builder: (_) => MedicationFormScreen(editing: med),
-                ),
-              ),
+              onPressed: () => showMedicationForm(context, editing: med),
             ),
         ],
       ),

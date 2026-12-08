@@ -36,6 +36,8 @@ dependencies:
   intl: ^0.20.2
   # Material 3 and Material 3 Expressive (Flutter 3.50 moved Material into this package).
   material_ui: ^1.12.0
+  # Only for CupertinoPageTransitionsBuilder (iOS-style page slide); no Cupertino widgets are used.
+  cupertino_ui: ^1.0.0
   # Material You colours from the wallpaper (Android 12+).
   dynamic_color: ^2.1.0
 
