@@ -25,7 +25,7 @@ self-updater, which reads this repository's GitHub releases.
   Android fixes a channel's sound when it is created, so each custom tone gets its own notification
   channel and unused ones are removed; a change applies to the next reminder. exact alarms with permission handling;
   notification actions (Taken, Snooze); default snooze 10 minutes.
-- **Home-screen widgets**: 2x2, 3x2 (with Taken), 4x2 (list).
+- **Home-screen widgets** (Material 3 Expressive, wallpaper colours on Android 12+): 2x2 next dose, 4x2 with a today-progress ring and Taken, 4x3 list with a Taken button per dose.
 - **Self-update from GitHub Releases**: automatic check (at most every 6 hours, on start and resume),
   background download on unmetered networks, then a prompt to install. See [Updates](#updates).
 - **Backup**: versioned JSON export/import through the system file picker; the whole file is
