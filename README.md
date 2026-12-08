@@ -9,8 +9,14 @@ self-updater, which reads this repository's GitHub releases.
 
 ## Features
 
-- **Meds**: summary of today's doses, a hero card for the next dose (live `HH:MM:SS` countdown, Taken
-  button), the other running medications sorted by due time, and a plain **+** floating button.
+- **Profiles**: track medications for family members (you, a child, a partner) on one phone. Each
+  medication belongs to a profile chosen when you add it. Meds shows everyone's medications together,
+  each tagged with its owner, with an optional filter; History and Archive show **one profile at a
+  time**, never combined. Notifications and widgets name the owner when there is more than one
+  profile. Settings manages profiles (name, colour, delete). Everything stays on this device.
+- **Meds**: an activity ring for today's doses, a hero card for the next dose (large live `HH:MM:SS`
+  countdown, Taken button), the other running medications as a list you can **swipe to log**, and a
+  plain **+** button.
 - **Add / Edit / Details / History / Archive / Settings**, Arabic and English with full RTL,
   light/dark/system themes, Arabic-Indic digits in Arabic, text scaling, TalkBack labels.
 - **Elapsed-interval schedule**: next due = latest actual dose + interval. See [Scheduling rules](#scheduling-rules).
@@ -40,7 +46,11 @@ Built on Material 3 Expressive with `material_ui` from the start, inspired by Go
 - **Google Sans Flex** for Latin text and digits, **Noto Sans Arabic** for Arabic (both OFL, bundled).
 - **Expressive shapes**: each medication gets a morphing `MaterialShapes` badge (cookie, soft burst,
   flower, pill, clover, sunny); the hero badge morphs when the dose is overdue.
-- Large collapsing app bars, grouped rounded tile lists, filter chips, segmented buttons, tonal icon buttons.
+- Apple-inspired touches (no blur or glass): activity ring, inset grouped lists with hairline
+  separators and chevrons, swipe actions, an iOS-style tab bar (outlined icons, tinted selection, no pill),
+  the add/edit form as a bottom sheet, an iOS page slide (`cupertino_ui` is used only for that transition),
+  and a light haptic on Taken. Large numerals use the 400 weight because only static weights are bundled.
+- Large collapsing app bars, filter chips, segmented buttons.
 - No blur, glass or shaders: only the visible tab is built and the schedule preview is debounced.
   None of this has been profiled on a device.
 
@@ -126,8 +136,9 @@ work runs on one serialized thread; receivers use `goAsync`.
 
 ## Backup format
 
-`dose-backup`, `schemaVersion` 1, UTF-8 JSON: `exportedAt`, `settings`, `medications[]`,
-`doses[]` (full field list in `BackupCodec.kt`). Import refuses wrong formats, newer versions,
+`dose-backup`, `schemaVersion` 2, UTF-8 JSON: `exportedAt`, `settings`, `profiles[]`, `medications[]`
+(each with a `profileId`), `doses[]` (full field list in `BackupCodec.kt`). Version 1 files (no profiles) are still read; their medications go to the default profile. Import
+refuses wrong formats, newer versions,
 invalid fields, duplicate ids, doses that reference missing medications, doses dated after the export,
 and oversized files. Nothing is written unless the whole file is valid.
 
@@ -151,15 +162,19 @@ SDK targets: `minSdk 26`, `targetSdk`/`compileSdk` from Flutter's defaults (see 
 
 ## Tests
 
+- Profiles: Kotlin tests for creation, moving, deletion cascade and backup v1/v2; widget tests for
+  owner tags, the Meds filter, per-profile History/Archive, choosing a profile in the form and adding
+  one in Settings.
 - `test/updater_test.dart`: version comparison and the update flow (throttle, metered, errors,
   permission) with a fake backend.
+- Swipe-to-log, the tab bar and large-text layouts are covered in `test/app_test.dart`.
 - `test/validation_test.dart`, `format_test.dart`, `strings_test.dart`: input rules, formatting and
   plurals, and that every string key exists in both languages.
 - `test/app_test.dart`: widget tests with an in-memory backend: empty/overdue/planned states, live
   countdown, Taken and early-dose confirmation, tab navigation, dark
   theme, Arabic RTL, large text.
-- `android/app/src/test/.../domain`: 49 JVM tests for the schedule rules (15), `DoseService`
-  transactions (21) and the backup codec (13).
+- `android/app/src/test/.../domain`: 59 JVM tests for the schedule rules (15), `DoseService`
+  transactions and profiles (28) and the backup codec (16).
 - `test/screenshots_*_test.dart`: opt-in screenshot generators (skipped unless `DOSE_SCREENSHOTS=1`).
 
 ## Not verified here
