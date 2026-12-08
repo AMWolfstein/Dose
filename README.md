@@ -20,7 +20,10 @@ self-updater, which reads this repository's GitHub releases.
 - **Add / Edit / Details / History / Archive / Settings**, Arabic and English with full RTL,
   light/dark/system themes, Arabic-Indic digits in Arabic, text scaling, TalkBack labels.
 - **Elapsed-interval schedule**: next due = latest actual dose + interval. See [Scheduling rules](#scheduling-rules).
-- **Alarm** or **Schedule-only** reminders per medication; exact alarms with permission handling;
+- **Alarm** or **Schedule-only** reminders per medication, with a selectable **alarm tone**: an
+  app-wide tone and an optional tone per profile, chosen in Android's own picker (with preview).
+  Android fixes a channel's sound when it is created, so each custom tone gets its own notification
+  channel and unused ones are removed; a change applies to the next reminder. exact alarms with permission handling;
   notification actions (Taken, Snooze); default snooze 10 minutes.
 - **Home-screen widgets**: 2x2, 3x2 (with Taken), 4x2 (list).
 - **Self-update from GitHub Releases**: automatic check (at most every 6 hours, on start and resume),
@@ -136,7 +139,7 @@ work runs on one serialized thread; receivers use `goAsync`.
 
 ## Backup format
 
-`dose-backup`, `schemaVersion` 2, UTF-8 JSON: `exportedAt`, `settings`, `profiles[]`, `medications[]`
+`dose-backup`, `schemaVersion` 2, UTF-8 JSON: `exportedAt`, `settings`, `profiles[]` (with an optional `tone`), `medications[]`
 (each with a `profileId`), `doses[]` (full field list in `BackupCodec.kt`). Version 1 files (no profiles) are still read; their medications go to the default profile. Import
 refuses wrong formats, newer versions,
 invalid fields, duplicate ids, doses that reference missing medications, doses dated after the export,

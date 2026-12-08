@@ -16,12 +16,20 @@ int? _int(Object? v) => (v as num?)?.toInt();
 /// [name], which the UI shows as the localized "Me".
 @immutable
 class Profile {
-  const Profile({required this.id, required this.name, required this.color});
+  const Profile({
+    required this.id,
+    required this.name,
+    required this.color,
+    this.tone,
+    this.toneTitle,
+  });
 
   factory Profile.fromMap(Map<Object?, Object?> m) => Profile(
     id: _int(m['id'])!,
     name: m['name'] as String? ?? '',
     color: _int(m['color']) ?? 0,
+    tone: m['tone'] as String?,
+    toneTitle: m['toneTitle'] as String?,
   );
 
   static const defaultId = 1;
@@ -31,15 +39,23 @@ class Profile {
   final String name;
   final int color;
 
+  /// Alarm tone for this person: a content:// URI, 'silent', or null to follow the app-wide tone.
+  final String? tone;
+
+  /// Display name of a custom [tone], when it can be read.
+  final String? toneTitle;
+
   @override
   bool operator ==(Object other) =>
       other is Profile &&
       other.id == id &&
       other.name == name &&
-      other.color == color;
+      other.color == color &&
+      other.tone == tone &&
+      other.toneTitle == toneTitle;
 
   @override
-  int get hashCode => Object.hash(id, name, color);
+  int get hashCode => Object.hash(id, name, color, tone, toneTitle);
 }
 
 @immutable
@@ -159,6 +175,15 @@ class SettingKeys {
   static const reminderSound = 'reminder_sound';
   static const reminderVibration = 'reminder_vibration';
   static const snoozeMinutes = 'snooze_minutes';
+  static const alarmTone = 'alarm_tone';
+}
+
+/// A tone chosen in the system picker. [value] is 'default', 'silent' or a content:// URI.
+@immutable
+class ToneChoice {
+  const ToneChoice(this.value, [this.title]);
+  final String value;
+  final String? title;
 }
 
 @immutable
@@ -169,6 +194,8 @@ class AppSettings {
     this.reminderSound = true,
     this.reminderVibration = true,
     this.snoozeMinutes = 10,
+    this.alarmTone = 'default',
+    this.alarmToneTitle,
   });
 
   factory AppSettings.fromMap(Map<Object?, Object?> m) => AppSettings(
@@ -177,6 +204,8 @@ class AppSettings {
     reminderSound: m['reminderSound'] as bool? ?? true,
     reminderVibration: m['reminderVibration'] as bool? ?? true,
     snoozeMinutes: _int(m['snoozeMinutes']) ?? 10,
+    alarmTone: m['alarmTone'] as String? ?? 'default',
+    alarmToneTitle: m['alarmToneTitle'] as String?,
   );
 
   final String language;
@@ -184,6 +213,8 @@ class AppSettings {
   final bool reminderSound;
   final bool reminderVibration;
   final int snoozeMinutes;
+  final String alarmTone;
+  final String? alarmToneTitle;
 }
 
 @immutable

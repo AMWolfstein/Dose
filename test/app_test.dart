@@ -580,4 +580,82 @@ void main() {
     // The row is still there; its countdown simply restarts.
     expect(find.text('Later'), findsOneWidget);
   });
+
+  group('alarm tones', () {
+    testWidgets('Settings picks the app-wide alarm tone', (tester) async {
+      final backend = FakeBackend()
+        ..nextTone = const ToneChoice('content://media/42', 'Bell');
+      await pumpApp(tester, backend);
+      await tapText(tester, 'Settings', last: true);
+      await tester.scrollUntilVisible(
+        find.text('Alarm tone'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text('Alarm tone'));
+      await tester.pump();
+      expect(find.text('System default'), findsOneWidget);
+      await tester.tap(find.text('Alarm tone'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(backend.calls, contains('pickTone'));
+      expect(
+        (await backend.snapshot()).settings.alarmTone,
+        'content://media/42',
+      );
+    });
+
+    testWidgets('a cancelled picker changes nothing', (tester) async {
+      final backend = FakeBackend();
+      await pumpApp(tester, backend);
+      await tapText(tester, 'Settings', last: true);
+      await tester.scrollUntilVisible(
+        find.text('Alarm tone'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text('Alarm tone'));
+      await tester.pump();
+      await tester.tap(find.text('Alarm tone'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(backend.calls, contains('pickTone'));
+      expect((await backend.snapshot()).settings.alarmTone, 'default');
+    });
+
+    testWidgets('a profile can have its own tone and go back to the app tone', (
+      tester,
+    ) async {
+      final backend = FakeBackend(
+        profiles: const [
+          Profile(id: 1, name: '', color: 0),
+          Profile(id: 2, name: 'Sara', color: 3),
+        ],
+      )..nextTone = const ToneChoice('content://media/7', 'Chime');
+      await pumpApp(tester, backend);
+      await tapText(tester, 'Settings', last: true);
+      await tester.tap(find.text('Sara'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Same as the app tone'), findsOneWidget);
+      await tester.tap(find.text('Same as the app tone'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Chime'), findsOneWidget);
+      await tester.tap(find.text('Save').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(backend.profiles.last.tone, 'content://media/7');
+
+      await tester.tap(find.text('Sara'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Use the app tone'));
+      await tester.pump();
+      await tester.tap(find.text('Save').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(backend.profiles.last.tone, isNull);
+    });
+  });
 }

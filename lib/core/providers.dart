@@ -106,10 +106,11 @@ class Actions {
     await _n.refresh();
   }
 
-  Future<int> createProfile(String name, int color) =>
-      _then(_b.createProfile(name, color));
-  Future<void> updateProfile(int id, String name, int color) =>
-      _then(_b.updateProfile(id, name, color));
+  Future<int> createProfile(String name, int color, {String? tone}) =>
+      _then(_b.createProfile(name, color, tone: tone));
+  Future<void> updateProfile(int id, String name, int color, {String? tone}) =>
+      _then(_b.updateProfile(id, name, color, tone: tone));
+  Future<ToneChoice?> pickTone(String? current) => _b.pickTone(current);
   Future<void> deleteProfile(int id) => _then(_b.deleteProfile(id));
 
   Future<bool> export() => _b.exportBackup();

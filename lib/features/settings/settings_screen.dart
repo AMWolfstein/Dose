@@ -308,6 +308,31 @@ class _SettingsList extends ConsumerWidget {
                     settings.reminderVibration,
                     (v) => _set(context, ref, SettingKeys.reminderVibration, v),
                   ),
+                  InfoTile(
+                    title: s.t('tone_title'),
+                    leading: Icon(
+                      Icons.music_note_rounded,
+                      color: scheme.primary,
+                    ),
+                    value: toneLabel(
+                      s,
+                      settings.alarmTone,
+                      settings.alarmToneTitle,
+                    ),
+                    onTap: () => guarded(() async {
+                      final pick = await ref
+                          .read(actionsProvider)
+                          .pickTone(settings.alarmTone);
+                      if (pick != null && context.mounted) {
+                        await _set(
+                          context,
+                          ref,
+                          SettingKeys.alarmTone,
+                          pick.value,
+                        );
+                      }
+                    }),
+                  ),
                   segmentRow<int>(
                     s.t('snooze_length'),
                     [
@@ -321,6 +346,7 @@ class _SettingsList extends ConsumerWidget {
                   ),
                 ],
               ),
+              footer(s.t('tone_desc')),
               SectionLabel(s.t('section_permissions')),
               TileGroup(
                 children: [

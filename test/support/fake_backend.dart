@@ -226,17 +226,31 @@ class FakeBackend implements DoseBackend {
   }
 
   @override
-  Future<int> createProfile(String name, int color) async {
+  Future<ToneChoice?> pickTone(String? current) async {
+    calls.add('pickTone');
+    return nextTone;
+  }
+
+  /// What the fake picker returns next (null simulates cancelling).
+  ToneChoice? nextTone;
+
+  @override
+  Future<int> createProfile(String name, int color, {String? tone}) async {
     final id = _nextId++;
-    profiles.add(Profile(id: id, name: name, color: color));
+    profiles.add(Profile(id: id, name: name, color: color, tone: tone));
     calls.add('createProfile');
     return id;
   }
 
   @override
-  Future<void> updateProfile(int id, String name, int color) async {
+  Future<void> updateProfile(
+    int id,
+    String name,
+    int color, {
+    String? tone,
+  }) async {
     final i = profiles.indexWhere((p) => p.id == id);
-    profiles[i] = Profile(id: id, name: name, color: color);
+    profiles[i] = Profile(id: id, name: name, color: color, tone: tone);
     calls.add('updateProfile');
   }
 
@@ -267,6 +281,7 @@ class FakeBackend implements DoseBackend {
       snoozeMinutes: key == SettingKeys.snoozeMinutes
           ? value as int
           : s.snoozeMinutes,
+      alarmTone: key == SettingKeys.alarmTone ? value as String : s.alarmTone,
     );
     calls.add('setting:$key=$value');
     return _settings;

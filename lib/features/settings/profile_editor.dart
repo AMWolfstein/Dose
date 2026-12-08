@@ -45,6 +45,8 @@ class _ProfileEditor extends ConsumerStatefulWidget {
 class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
   late final TextEditingController _name;
   late int _color;
+  String? _tone; // null follows the app-wide tone
+  String? _toneTitle;
   bool _busy = false;
   bool _submitted = false;
 
@@ -54,6 +56,8 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     final p = widget.profile;
     _name = TextEditingController(text: p == null ? '' : p.name);
     _color = p?.color ?? 0;
+    _tone = p?.tone;
+    _toneTitle = p?.toneTitle;
   }
 
   @override
@@ -83,9 +87,23 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
     final p = widget.profile;
     await _run(
       () async => p == null
-          ? await actions.createProfile(name, _color)
-          : await actions.updateProfile(p.id, name, _color),
+          ? await actions.createProfile(name, _color, tone: _tone)
+          : await actions.updateProfile(p.id, name, _color, tone: _tone),
     );
+  }
+
+  Future<void> _pickTone() async {
+    try {
+      final pick = await ref.read(actionsProvider).pickTone(_tone);
+      if (pick != null && mounted) {
+        setState(() {
+          _tone = pick.value;
+          _toneTitle = pick.title;
+        });
+      }
+    } on NativeException catch (e) {
+      if (mounted) await showError(context, e);
+    }
   }
 
   Future<void> _delete() async {
@@ -176,7 +194,25 @@ class _ProfileEditorState extends ConsumerState<_ProfileEditor> {
                   ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
+            Text(s.t('tone_title'), style: theme.textTheme.titleSmall),
+            const SizedBox(height: 4),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.music_note_rounded, color: scheme.primary),
+              title: Text(toneLabel(s, _tone, _toneTitle)),
+              trailing: _tone == null
+                  ? null
+                  : TextButton(
+                      onPressed: () => setState(() {
+                        _tone = null;
+                        _toneTitle = null;
+                      }),
+                      child: Text(s.t('tone_use_app')),
+                    ),
+              onTap: _pickTone,
+            ),
+            const SizedBox(height: 12),
             FilledButton(
               onPressed: _busy ? null : _save,
               child: Text(s.t('save')),

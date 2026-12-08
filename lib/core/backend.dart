@@ -31,8 +31,11 @@ abstract class DoseBackend {
 
   Future<AppSettings> updateSetting(String key, Object value);
 
-  Future<int> createProfile(String name, int color);
-  Future<void> updateProfile(int id, String name, int color);
+  Future<int> createProfile(String name, int color, {String? tone});
+  Future<void> updateProfile(int id, String name, int color, {String? tone});
+
+  /// Opens the system alarm-tone picker. Null if cancelled.
+  Future<ToneChoice?> pickTone(String? current);
 
   /// Removes the profile with its medications and dose history.
   Future<void> deleteProfile(int id);
@@ -161,12 +164,30 @@ class NativeBackend implements DoseBackend {
   }
 
   @override
-  Future<int> createProfile(String name, int color) async =>
-      (await _call<int>('createProfile', {'name': name, 'color': color}))!;
+  Future<int> createProfile(String name, int color, {String? tone}) async =>
+      (await _call<int>('createProfile', {
+        'name': name,
+        'color': color,
+        'tone': tone,
+      }))!;
 
   @override
-  Future<void> updateProfile(int id, String name, int color) =>
-      _call<void>('updateProfile', {'id': id, 'name': name, 'color': color});
+  Future<void> updateProfile(int id, String name, int color, {String? tone}) =>
+      _call<void>('updateProfile', {
+        'id': id,
+        'name': name,
+        'color': color,
+        'tone': tone,
+      });
+
+  @override
+  Future<ToneChoice?> pickTone(String? current) async {
+    final m = await _call<Map<Object?, Object?>>('pickTone', {
+      'current': current,
+    });
+    if (m == null) return null;
+    return ToneChoice(m['value']! as String, m['title'] as String?);
+  }
 
   @override
   Future<void> deleteProfile(int id) =>

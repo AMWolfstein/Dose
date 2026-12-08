@@ -27,6 +27,14 @@ String profileLabel(S s, Profile p) =>
   return (container: container.toColor(), onContainer: on.toColor());
 }
 
+/// Readable name of an alarm tone value. [tone] null means "follow the app tone" (profiles only).
+String toneLabel(S s, String? tone, String? title) {
+  if (tone == null) return s.t('tone_app');
+  if (tone == 'default') return s.t('tone_default');
+  if (tone == 'silent') return s.t('tone_silent');
+  return title ?? s.t('tone_custom');
+}
+
 /// The owner of [m], but only when there is more than one profile (otherwise it adds nothing).
 Profile? ownerOf(WidgetRef ref, Medication m) {
   final data = ref.watch(snapshotProvider).value;
