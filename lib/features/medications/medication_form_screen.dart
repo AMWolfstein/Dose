@@ -10,6 +10,7 @@ import '../../core/providers.dart';
 import '../../core/validation.dart';
 import '../../l10n/s.dart';
 import '../../ui/dialogs.dart';
+import '../../ui/profiles.dart';
 
 /// Parses digits typed in Latin or Arabic-Indic numerals. Returns null when empty or invalid.
 int? parseWholeNumber(String input) {
@@ -60,6 +61,7 @@ class _MedicationFormScreenState extends ConsumerState<MedicationFormScreen> {
   bool _limited = false;
   bool _alarm = true;
   FirstDoseKind _kind = FirstDoseKind.taken;
+  int? _profileId; // null until chosen; then the editing/filter default applies
   int? _pickedTime; // null until the user chooses a time
   bool _submitted = false;
   bool _saving = false;
@@ -110,6 +112,16 @@ class _MedicationFormScreenState extends ConsumerState<MedicationFormScreen> {
 
   int _now() => ref.read(clockProvider)();
 
+  /// Whose medication this is: the choice made here, else the medication's owner when editing,
+  /// else the profile filtered on the Meds tab, else the first profile.
+  int get _owner {
+    final profiles = ref.read(snapshotProvider).value?.profiles ?? const [];
+    final wanted =
+        _profileId ?? _editing?.profileId ?? ref.read(medsFilterProvider);
+    if (wanted != null && profiles.any((p) => p.id == wanted)) return wanted;
+    return profiles.isEmpty ? Profile.defaultId : profiles.first.id;
+  }
+
   int? get _intervalMinutes {
     final n = parseWholeNumber(_interval.text);
     return n == null ? null : n * _unitMinutes[_unit]!;
@@ -136,6 +148,7 @@ class _MedicationFormScreenState extends ConsumerState<MedicationFormScreen> {
       intervalMinutes: interval,
       durationDays: _durationDays,
       reminderOn: _alarm,
+      profileId: _owner,
       firstDoseKind: _creating ? _kind : null,
       firstDoseAt: _creating ? _firstDoseAt : null,
     );
@@ -299,6 +312,9 @@ class _MedicationFormScreenState extends ConsumerState<MedicationFormScreen> {
       ),
     );
 
+    final profiles =
+        ref.watch(snapshotProvider).value?.profiles ?? const <Profile>[];
+
     final timeTile = Card(
       clipBehavior: Clip.antiAlias,
       child: ListTile(
@@ -329,6 +345,22 @@ class _MedicationFormScreenState extends ConsumerState<MedicationFormScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
+          if (profiles.length > 1) ...[
+            label(s.t('field_profile')),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final p in profiles)
+                  ChoiceChip(
+                    label: Text(profileLabel(s, p)),
+                    selected: _owner == p.id,
+                    onSelected: (_) => setState(() => _profileId = p.id),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
           TextField(
             controller: _name,
             textCapitalization: TextCapitalization.words,

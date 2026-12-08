@@ -31,6 +31,12 @@ abstract class DoseBackend {
 
   Future<AppSettings> updateSetting(String key, Object value);
 
+  Future<int> createProfile(String name, int color);
+  Future<void> updateProfile(int id, String name, int color);
+
+  /// Removes the profile with its medications and dose history.
+  Future<void> deleteProfile(int id);
+
   /// Opens the system "save as" picker. Returns false if the user cancelled.
   Future<bool> exportBackup();
 
@@ -153,6 +159,18 @@ class NativeBackend implements DoseBackend {
     });
     return AppSettings.fromMap(map!);
   }
+
+  @override
+  Future<int> createProfile(String name, int color) async =>
+      (await _call<int>('createProfile', {'name': name, 'color': color}))!;
+
+  @override
+  Future<void> updateProfile(int id, String name, int color) =>
+      _call<void>('updateProfile', {'id': id, 'name': name, 'color': color});
+
+  @override
+  Future<void> deleteProfile(int id) =>
+      _call<void>('deleteProfile', {'id': id});
 
   @override
   Future<bool> exportBackup() async {

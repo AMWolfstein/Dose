@@ -106,6 +106,12 @@ class Actions {
     await _n.refresh();
   }
 
+  Future<int> createProfile(String name, int color) =>
+      _then(_b.createProfile(name, color));
+  Future<void> updateProfile(int id, String name, int color) =>
+      _then(_b.updateProfile(id, name, color));
+  Future<void> deleteProfile(int id) => _then(_b.deleteProfile(id));
+
   Future<bool> export() => _b.exportBackup();
   Future<BackupPreview?> importPick() => _b.importPick();
   Future<void> importConfirm() => _then(_b.importConfirm());
@@ -118,3 +124,34 @@ class Actions {
 }
 
 final actionsProvider = Provider<Actions>(Actions.new);
+
+/// Which person's data History and Archive show. Null means "the first profile".
+class SelectedProfile extends Notifier<int?> {
+  @override
+  int? build() => null;
+
+  void select(int id) => state = id;
+}
+
+final selectedProfileProvider = NotifierProvider<SelectedProfile, int?>(
+  SelectedProfile.new,
+);
+
+/// The profile History and Archive show: the chosen one if it still exists, else the first.
+final viewProfileProvider = Provider<int>((ref) {
+  final profiles =
+      ref.watch(snapshotProvider).value?.profiles ?? const <Profile>[];
+  final chosen = ref.watch(selectedProfileProvider);
+  if (chosen != null && profiles.any((p) => p.id == chosen)) return chosen;
+  return profiles.isEmpty ? Profile.defaultId : profiles.first.id;
+});
+
+/// Optional filter on the Meds tab. Null shows everyone.
+class MedsFilter extends Notifier<int?> {
+  @override
+  int? build() => null;
+
+  void select(int? id) => state = id;
+}
+
+final medsFilterProvider = NotifierProvider<MedsFilter, int?>(MedsFilter.new);

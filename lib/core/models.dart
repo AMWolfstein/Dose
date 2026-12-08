@@ -12,6 +12,36 @@ enum DisplayStatus { active, paused, archived, completed }
 
 int? _int(Object? v) => (v as num?)?.toInt();
 
+/// A person whose medications are tracked on this device. The default profile has an empty
+/// [name], which the UI shows as the localized "Me".
+@immutable
+class Profile {
+  const Profile({required this.id, required this.name, required this.color});
+
+  factory Profile.fromMap(Map<Object?, Object?> m) => Profile(
+    id: _int(m['id'])!,
+    name: m['name'] as String? ?? '',
+    color: _int(m['color']) ?? 0,
+  );
+
+  static const defaultId = 1;
+  static const colorCount = 8;
+
+  final int id;
+  final String name;
+  final int color;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Profile &&
+      other.id == id &&
+      other.name == name &&
+      other.color == color;
+
+  @override
+  int get hashCode => Object.hash(id, name, color);
+}
+
 @immutable
 class Medication {
   const Medication({
@@ -32,6 +62,7 @@ class Medication {
     required this.nextDueAt,
     required this.reminderAt,
     required this.createdAt,
+    this.profileId = Profile.defaultId,
   });
 
   factory Medication.fromMap(Map<Object?, Object?> m) => Medication(
@@ -58,6 +89,7 @@ class Medication {
     nextDueAt: _int(m['nextDueAt']),
     reminderAt: _int(m['reminderAt']),
     createdAt: _int(m['createdAt'])!,
+    profileId: _int(m['profileId']) ?? Profile.defaultId,
   );
 
   final int id;
@@ -77,6 +109,7 @@ class Medication {
   final int? nextDueAt;
   final int? reminderAt;
   final int createdAt;
+  final int profileId;
 
   bool get remindersOn => mode == ReminderMode.alarm;
 
@@ -191,6 +224,7 @@ class Snapshot {
     required this.doses,
     required this.settings,
     required this.permissions,
+    this.profiles = const [Profile(id: Profile.defaultId, name: '', color: 0)],
   });
 
   factory Snapshot.fromMap(Map<Object?, Object?> m) => Snapshot(
@@ -209,6 +243,12 @@ class Snapshot {
     permissions: PermissionStatus.fromMap(
       (m['permissions'] as Map<Object?, Object?>?) ?? const {},
     ),
+    profiles: [
+      for (final e in (m['profiles'] as List<Object?>? ?? const []))
+        Profile.fromMap(e! as Map<Object?, Object?>),
+      if (m['profiles'] == null)
+        const Profile(id: Profile.defaultId, name: '', color: 0),
+    ],
   );
 
   final int nowMs;
@@ -216,6 +256,7 @@ class Snapshot {
   final List<DoseRecord> doses;
   final AppSettings settings;
   final PermissionStatus permissions;
+  final List<Profile> profiles;
 
   Snapshot copyWith({AppSettings? settings, PermissionStatus? permissions}) =>
       Snapshot(
@@ -224,7 +265,39 @@ class Snapshot {
         doses: doses,
         settings: settings ?? this.settings,
         permissions: permissions ?? this.permissions,
+        profiles: profiles,
       );
+
+  /// True when there is more than one person, so owner names are worth showing.
+  bool get hasSeveralProfiles => profiles.length > 1;
+
+  Profile? profile(int id) {
+    for (final p in profiles) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  /// Medications and doses of one profile; everything when [profileId] is null.
+  Snapshot forProfile(int? profileId) {
+    if (profileId == null) return this;
+    final meds = [
+      for (final m in medications)
+        if (m.profileId == profileId) m,
+    ];
+    final ids = {for (final m in meds) m.id};
+    return Snapshot(
+      nowMs: nowMs,
+      medications: meds,
+      doses: [
+        for (final d in doses)
+          if (ids.contains(d.medicationId)) d,
+      ],
+      settings: settings,
+      permissions: permissions,
+      profiles: profiles,
+    );
+  }
 
   Medication? medication(int id) {
     for (final m in medications) {
@@ -270,6 +343,7 @@ class MedicationDraft {
     required this.intervalMinutes,
     required this.durationDays,
     required this.reminderOn,
+    this.profileId = Profile.defaultId,
     this.firstDoseKind,
     this.firstDoseAt,
   });
@@ -279,6 +353,7 @@ class MedicationDraft {
   final int intervalMinutes;
   final int? durationDays;
   final bool reminderOn;
+  final int profileId;
   final FirstDoseKind? firstDoseKind;
   final int? firstDoseAt;
 
@@ -288,6 +363,7 @@ class MedicationDraft {
     'intervalMinutes': intervalMinutes,
     'durationDays': durationDays,
     'reminderOn': reminderOn,
+    'profileId': profileId,
     if (firstDoseKind != null && firstDoseAt != null) ...{
       'firstDoseKind': firstDoseKind == FirstDoseKind.taken
           ? 'taken'

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/providers.dart';
 import '../../core/today.dart';
 import '../../l10n/s.dart';
+import '../../ui/profiles.dart';
 import '../../ui/widgets.dart';
 import 'medication_cards.dart';
 
@@ -18,12 +19,28 @@ class MedicationsTab extends ConsumerWidget {
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.5);
 
     return SnapshotGate(
-      builder: (context, data) {
+      builder: (context, all) {
+        final filter = ref.watch(medsFilterProvider);
+        // A filter can point at a profile that was deleted since.
+        final shown = all.profile(filter ?? -1) == null ? null : filter;
+        final data = all.forProfile(shown);
         final running = data.running;
         final summary = todaySummary(data, ref.read(clockProvider)());
         return TabPage(
           title: s.t('tab_meds'),
           slivers: [
+            if (all.hasSeveralProfiles)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: ProfileChips(
+                    profiles: all.profiles,
+                    selected: shown,
+                    allowAll: true,
+                    onSelected: ref.read(medsFilterProvider.notifier).select,
+                  ),
+                ),
+              ),
             if (running.isEmpty)
               SliverToBoxAdapter(
                 child: EmptyState(
@@ -47,7 +64,10 @@ class MedicationsTab extends ConsumerWidget {
                   sliver: SliverGrid(
                     gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                       maxCrossAxisExtent: 240,
-                      mainAxisExtent: 176 + (scale - 1) * 150,
+                      mainAxisExtent:
+                          176 +
+                          (all.hasSeveralProfiles ? 26 : 0) +
+                          (scale - 1) * 150,
                       mainAxisSpacing: 8,
                       crossAxisSpacing: 8,
                     ),

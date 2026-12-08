@@ -7,7 +7,9 @@ import '../../core/providers.dart';
 import '../../core/updater.dart';
 import '../../l10n/s.dart';
 import '../../ui/dialogs.dart';
+import '../../ui/profiles.dart';
 import '../../ui/widgets.dart';
+import 'profile_editor.dart';
 
 const snoozeChoices = [5, 10, 15, 30];
 
@@ -36,6 +38,9 @@ class _SettingsList extends ConsumerWidget {
       if (context.mounted) await showError(context, e);
     }
   }
+
+  int _countFor(int profileId) =>
+      data.medications.where((m) => m.profileId == profileId).length;
 
   Future<void> _export(BuildContext context, WidgetRef ref) async {
     final s = S.of(context);
@@ -215,6 +220,54 @@ class _SettingsList extends ConsumerWidget {
         Gutter(
           sliver: SliverList.list(
             children: [
+              SectionLabel(s.t('section_profiles')),
+              TileGroup(
+                children: [
+                  for (final p in data.profiles)
+                    InfoTile(
+                      title: profileLabel(s, p),
+                      leading: Container(
+                        width: 36,
+                        height: 36,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: profileColors(scheme, p.color).container,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          profileLabel(s, p).characters.first.toUpperCase(),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: profileColors(scheme, p.color).onContainer,
+                          ),
+                        ),
+                      ),
+                      value: s.plural('meds', _countFor(p.id), {
+                        'n': fmt.number(_countFor(p.id)),
+                      }),
+                      onTap: () => showProfileEditor(
+                        context,
+                        ref,
+                        profile: p,
+                        profileCount: data.profiles.length,
+                        medicationCount: _countFor(p.id),
+                      ),
+                    ),
+                  InfoTile(
+                    title: s.t('profile_add'),
+                    leading: Icon(
+                      Icons.person_add_alt_1_rounded,
+                      color: scheme.primary,
+                    ),
+                    onTap: () => showProfileEditor(
+                      context,
+                      ref,
+                      profileCount: data.profiles.length,
+                      medicationCount: 0,
+                    ),
+                  ),
+                ],
+              ),
+              footer(s.t('profiles_desc')),
               SectionLabel(s.t('section_appearance')),
               TileGroup(
                 children: [

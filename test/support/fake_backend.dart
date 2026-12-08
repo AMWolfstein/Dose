@@ -8,12 +8,18 @@ class FakeBackend implements DoseBackend {
   FakeBackend({
     List<Medication>? medications,
     List<DoseRecord>? doses,
+    List<Profile>? profiles,
     this._settings = const AppSettings(),
     this._permissions = const PermissionStatus(batteryUnrestricted: true),
     this.nowMs = 0,
-  }) : medications = [...?medications],
+  }) : profiles = [
+         ...(profiles ??
+             const [Profile(id: Profile.defaultId, name: '', color: 0)]),
+       ],
+       medications = [...?medications],
        doses = [...?doses];
 
+  final List<Profile> profiles;
   final List<Medication> medications;
   final List<DoseRecord> doses;
   int nowMs;
@@ -29,6 +35,7 @@ class FakeBackend implements DoseBackend {
     doses: List.of(doses),
     settings: _settings,
     permissions: _permissions,
+    profiles: List.of(profiles),
   );
 
   @override
@@ -90,6 +97,7 @@ class FakeBackend implements DoseBackend {
         nextDueAt: latest != null ? latest + d.intervalMinutes * 60000 : plan,
         reminderAt: null,
         createdAt: nowMs,
+        profileId: d.profileId,
       );
 
   int _indexOf(int id) => medications.indexWhere((m) => m.id == id);
@@ -112,6 +120,7 @@ class FakeBackend implements DoseBackend {
     nextDueAt: m.nextDueAt,
     reminderAt: m.reminderAt,
     createdAt: m.createdAt,
+    profileId: m.profileId,
   );
 
   @override
@@ -200,6 +209,7 @@ class FakeBackend implements DoseBackend {
       nextDueAt: at + m.intervalMinutes * 60000,
       reminderAt: m.reminderAt,
       createdAt: m.createdAt,
+      profileId: m.profileId,
     );
     calls.add('log:${confirmEarly ? 'confirmed' : 'plain'}');
     return LogOutcome(LogStatus.recorded, doseId: id);
@@ -213,6 +223,33 @@ class FakeBackend implements DoseBackend {
   Future<void> deleteDose(int doseId) async {
     doses.removeWhere((d) => d.id == doseId);
     calls.add('deleteDose');
+  }
+
+  @override
+  Future<int> createProfile(String name, int color) async {
+    final id = _nextId++;
+    profiles.add(Profile(id: id, name: name, color: color));
+    calls.add('createProfile');
+    return id;
+  }
+
+  @override
+  Future<void> updateProfile(int id, String name, int color) async {
+    final i = profiles.indexWhere((p) => p.id == id);
+    profiles[i] = Profile(id: id, name: name, color: color);
+    calls.add('updateProfile');
+  }
+
+  @override
+  Future<void> deleteProfile(int id) async {
+    final gone = {
+      for (final m in medications)
+        if (m.profileId == id) m.id,
+    };
+    medications.removeWhere((m) => gone.contains(m.id));
+    doses.removeWhere((d) => gone.contains(d.medicationId));
+    profiles.removeWhere((p) => p.id == id);
+    calls.add('deleteProfile');
   }
 
   @override
@@ -270,6 +307,7 @@ Medication testMed({
   bool completed = false,
   int? endAt,
   ReminderMode mode = ReminderMode.alarm,
+  int profileId = Profile.defaultId,
 }) => Medication(
   id: id,
   name: name,
@@ -292,6 +330,7 @@ Medication testMed({
           : latestTakenAt + intervalMinutes * 60000),
   reminderAt: null,
   createdAt: 0,
+  profileId: profileId,
 );
 
 /// Updater fake: no network, configurable latest release.

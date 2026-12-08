@@ -5,6 +5,7 @@ import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../l10n/s.dart';
+import '../../ui/profiles.dart';
 import '../../ui/shapes.dart';
 import '../../ui/widgets.dart';
 import 'dose_actions.dart';
@@ -27,7 +28,8 @@ class _HistoryTabState extends ConsumerState<HistoryTab> {
     final scheme = theme.colorScheme;
 
     return SnapshotGate(
-      builder: (context, data) {
+      builder: (context, all) {
+        final data = all.forProfile(ref.watch(viewProfileProvider));
         final now = ref.watch(clockProvider)();
         final fmt = Fmt(s, now);
         final meds = [
@@ -72,6 +74,9 @@ class _HistoryTabState extends ConsumerState<HistoryTab> {
         return TabPage(
           title: s.t('tab_history'),
           slivers: [
+            SliverToBoxAdapter(
+              child: ViewProfileSwitcher(profiles: all.profiles),
+            ),
             if (data.doses.isNotEmpty)
               gutterBox(
                 Row(

@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/models.dart';
 import '../../l10n/s.dart';
+import '../../core/providers.dart';
+import '../../ui/profiles.dart';
 import '../../ui/widgets.dart';
 import '../medications/medication_cards.dart';
 
@@ -15,7 +17,8 @@ class ArchiveTab extends ConsumerWidget {
     final s = S.of(context);
 
     return SnapshotGate(
-      builder: (context, data) {
+      builder: (context, all) {
+        final data = all.forProfile(ref.watch(viewProfileProvider));
         List<Medication> of(DisplayStatus status) => [
           for (final m in data.inactive)
             if (m.display == status) m,
@@ -41,6 +44,9 @@ class ArchiveTab extends ConsumerWidget {
         return TabPage(
           title: s.t('tab_archive'),
           slivers: [
+            SliverToBoxAdapter(
+              child: ViewProfileSwitcher(profiles: all.profiles),
+            ),
             if (data.inactive.isEmpty)
               SliverToBoxAdapter(
                 child: EmptyState(

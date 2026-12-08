@@ -413,4 +413,139 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(backend.calls, contains('pause'));
   });
+
+  group('profiles', () {
+    const sara = Profile(id: 2, name: 'Sara', color: 3);
+    const me = Profile(id: 1, name: '', color: 0);
+
+    FakeBackend twoPeople() => FakeBackend(
+      profiles: const [me, sara],
+      medications: [
+        testMed(
+          id: 1,
+          name: 'Metformin',
+          nextDueAt: nowMs + hour,
+          latestTakenAt: nowMs - 7 * hour,
+        ),
+        testMed(
+          id: 2,
+          name: 'Syrup',
+          profileId: 2,
+          nextDueAt: nowMs + 3 * hour,
+          latestTakenAt: nowMs - 5 * hour,
+        ),
+      ],
+      doses: [
+        DoseRecord(
+          id: 1,
+          medicationId: 1,
+          takenAt: nowMs - 7 * hour,
+          source: 'APP',
+        ),
+        DoseRecord(
+          id: 2,
+          medicationId: 2,
+          takenAt: nowMs - 5 * hour,
+          source: 'NOTIFICATION',
+        ),
+      ],
+    );
+
+    testWidgets('a single profile shows no owner names or filters', (
+      tester,
+    ) async {
+      final backend = FakeBackend(
+        medications: [testMed(nextDueAt: nowMs + hour)],
+      );
+      await pumpApp(tester, backend);
+      expect(find.text('Me'), findsNothing);
+      expect(find.byType(ChoiceChip), findsNothing);
+    });
+
+    testWidgets('Meds lists everyone with owner names and can filter', (
+      tester,
+    ) async {
+      await pumpApp(tester, twoPeople());
+      expect(find.text('Metformin'), findsWidgets);
+      expect(find.text('Syrup'), findsWidgets);
+      expect(find.text('Sara'), findsWidgets);
+      expect(find.text('Me'), findsWidgets);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Sara'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Syrup'), findsWidgets);
+      expect(find.text('Metformin'), findsNothing);
+    });
+
+    testWidgets('History shows one profile at a time, never combined', (
+      tester,
+    ) async {
+      await pumpApp(tester, twoPeople());
+      await tapText(tester, 'History', last: true);
+      // First profile by default: only its dose (from the app) is listed.
+      expect(find.text('In the app'), findsOneWidget);
+      expect(find.text('From a notification'), findsNothing);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Sara'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('From a notification'), findsOneWidget);
+      expect(find.text('In the app'), findsNothing);
+    });
+
+    testWidgets('Archive is per profile too', (tester) async {
+      final backend = FakeBackend(
+        profiles: const [me, sara],
+        medications: [
+          testMed(id: 1, name: 'Mine', status: MedStatus.paused),
+          testMed(id: 2, name: 'Hers', status: MedStatus.paused, profileId: 2),
+        ],
+      );
+      await pumpApp(tester, backend);
+      await tapText(tester, 'Archive', last: true);
+      expect(find.text('Mine'), findsOneWidget);
+      expect(find.text('Hers'), findsNothing);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Sara'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Hers'), findsOneWidget);
+    });
+
+    testWidgets('a new medication is saved for the chosen profile', (
+      tester,
+    ) async {
+      final backend = twoPeople();
+      await pumpApp(tester, backend);
+      await tester.tap(find.byType(FloatingActionButton), warnIfMissed: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Sara').last);
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).first, 'Vitamin');
+      await tester.pump();
+      await tester.tap(find.text('Save').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(backend.calls, contains('create'));
+      expect(backend.medications.last.profileId, 2);
+    });
+
+    testWidgets('Settings adds a profile', (tester) async {
+      final backend = FakeBackend();
+      await pumpApp(tester, backend);
+      await tapText(tester, 'Settings', last: true);
+      await tester.scrollUntilVisible(
+        find.text('Add profile'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Add profile'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.enterText(find.byType(TextField).last, 'Layla');
+      await tester.pump();
+      await tester.tap(find.text('Save').last);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(backend.calls, contains('createProfile'));
+      expect(backend.profiles.map((p) => p.name), contains('Layla'));
+    });
+  });
 }

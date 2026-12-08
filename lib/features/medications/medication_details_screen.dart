@@ -6,6 +6,7 @@ import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../l10n/s.dart';
 import '../../ui/dialogs.dart';
+import '../../ui/profiles.dart';
 import '../../ui/shapes.dart';
 import '../../ui/widgets.dart';
 import '../history/dose_actions.dart';
@@ -160,7 +161,13 @@ class _Body extends ConsumerWidget {
     final due = med.nextDueAt;
     final accent = accentFor(scheme, med.id);
 
+    final owner = ownerOf(ref, med);
     final facts = <Widget>[
+      if (owner != null)
+        InfoTile(
+          title: s.t('field_profile'),
+          trailing: OwnerTag(profile: owner),
+        ),
       InfoTile(title: s.t('status'), value: _statusLabel(s)),
       if (med.dosage != null && med.dosage!.isNotEmpty)
         InfoTile(title: s.t('dosage'), value: med.dosage),

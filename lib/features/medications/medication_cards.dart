@@ -6,6 +6,7 @@ import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/today.dart';
 import '../../l10n/s.dart';
+import '../../ui/profiles.dart';
 import '../../ui/shapes.dart';
 import '../../ui/widgets.dart';
 import 'log_flow.dart';
@@ -107,6 +108,7 @@ class HeroCard extends ConsumerWidget {
     final s = S.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final owner = ownerOf(ref, med);
     return NowBuilder(
       builder: (context, now) {
         final fmt = Fmt(s, now);
@@ -180,6 +182,13 @@ class HeroCard extends ConsumerWidget {
                                 color: scheme.onPrimaryContainer,
                               ),
                             ),
+                            if (owner != null)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 4,
+                                ),
+                                child: OwnerTag(profile: owner),
+                              ),
                             Text(
                               medSubtitle(med, fmt),
                               style: theme.textTheme.bodyMedium?.copyWith(
@@ -272,6 +281,7 @@ class MedicationTile extends ConsumerWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final accent = accentFor(scheme, med.id);
+    final owner = ownerOf(ref, med);
     return NowBuilder(
       builder: (context, now) {
         final fmt = Fmt(s, now);
@@ -309,6 +319,14 @@ class MedicationTile extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleMedium,
                   ),
+                  if (owner != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: OwnerTag(profile: owner, dense: true),
+                      ),
+                    ),
                   const Spacer(),
                   CountdownText(
                     dueAt: due,
